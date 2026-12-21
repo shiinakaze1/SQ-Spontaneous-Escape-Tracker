@@ -24,6 +24,7 @@ declare(strict_types=1);
  *   php tools/update-escapes.php --fixture=FILE      skip the API, use saved JSON
  *   php tools/update-escapes.php --force             republish the current cycle
  *   php tools/update-escapes.php --dump              clear the site to "no round open"
+ *   php tools/update-escapes.php --allow-spend       ignore the daily paid-run cap, once
  *   php tools/update-escapes.php --expect=2027-02    override the month to look for
  *   php tools/update-escapes.php --verbose           also print to the terminal
  *
@@ -62,7 +63,7 @@ $config = require $configFile;
 
 $opts = [
     'dry-run' => false, 'force' => false, 'verbose' => false, 'check' => false,
-    'dump'    => false,
+    'dump'    => false, 'allow-spend' => false,
     'fixture' => null,  'expect' => null,
 ];
 foreach (array_slice($argv, 1) as $arg) {
@@ -71,6 +72,7 @@ foreach (array_slice($argv, 1) as $arg) {
     elseif ($arg === '--verbose')  { $opts['verbose'] = true; }
     elseif ($arg === '--check')    { $opts['check'] = true; }
     elseif ($arg === '--dump')     { $opts['dump'] = true; }
+    elseif ($arg === '--allow-spend') { $opts['allow-spend'] = true; }
     elseif (str_starts_with($arg, '--fixture=')) { $opts['fixture'] = substr($arg, 10); }
     elseif (str_starts_with($arg, '--expect='))  { $opts['expect']  = substr($arg, 9); }
     else {
@@ -275,6 +277,14 @@ function run(array $config, array $opts, Logger $log, string $root): int
         }
 
         // --- step 2: from here on we spend money.
+        //
+        // Everything above is free. Past this line every run costs real
+        // credit, so a misconfigured or forgotten cron job can bill the
+        // account repeatedly with nothing to show for it: --force skips the
+        // stand-down, and --dry-run returns before the state file that would
+        // stop a repeat is ever written. The cap is the backstop, applied
+        // below once the free checks have passed: a missing autoloader or an
+        // unset key costs nothing, so neither should cost a slot.
         $autoload = $config['autoload'] ?? ($root . '/vendor/autoload.php');
         if (!is_file($autoload)) {
             throw new \RuntimeException(
@@ -293,6 +303,9 @@ function run(array $config, array $opts, Logger $log, string $root): int
 
         $expect = $pageCycle['found'] ? $pageCycle['cycle'] : expectedCycle($opts['expect'], $previous);
         $log->info('Building the ' . $expect . ' round.');
+
+        // Last free line. The next one bills.
+        spendGuard($config, $log, $opts);
 
         $extractor = new Extractor(new \Anthropic\Client(), $log);
         $codes = array_keys($gazetteer);
@@ -428,6 +441,53 @@ function run(array $config, array $opts, Logger $log, string $root): int
 
     notify($config, $log, 'Spontaneous Escapes updated: ' . $payload['cycle'], report($payload, $validator, $added, $previous));
     return 0;
+}
+
+/**
+ * Refuse to make paid API calls more often than the account can afford by
+ * accident.
+ *
+ * One legitimate publish per month needs one paid run; the daily hunt is free
+ * until the day it finds something. So anything beyond a couple of paid runs
+ * in a day is a mistake, not a workload. The count is written before the
+ * calls are made, so a run that crashes halfway still counts against the cap:
+ * a failing run is exactly the kind that repeats.
+ *
+ * Raise `maxApiRunsPerDay` in config, or pass --allow-spend for a one-off.
+ */
+function spendGuard(array $config, Logger $log, array $opts): void
+{
+    $limit = (int) ($config['maxApiRunsPerDay'] ?? 3);
+    $file  = $config['stateDir'] . '/api-runs.json';
+    $cutoff = time() - 86400;
+
+    $runs = is_file($file) ? json_decode((string) file_get_contents($file), true) : [];
+    if (!is_array($runs)) {
+        $runs = [];
+    }
+    $runs = array_values(array_filter(
+        array_map('intval', $runs),
+        static fn(int $t): bool => $t > $cutoff
+    ));
+
+    if ($limit > 0 && count($runs) >= $limit && !$opts['allow-spend']) {
+        throw new \RuntimeException(sprintf(
+            'Stopping before the paid step: %d paid runs already in the last 24 hours, and the '
+            . 'cap is %d. This is almost always a cron job firing more often than intended, or '
+            . 'one that keeps failing and retrying. Check %s, then re-run with --allow-spend if '
+            . 'you really do want another.',
+            count($runs), $limit, $config['logFile']
+        ));
+    }
+
+    $runs[] = time();
+    @mkdir($config['stateDir'], 0775, true);
+    @file_put_contents($file, json_encode($runs));
+
+    $log->info(sprintf('Paid run %d of %d allowed in the last 24 hours.', count($runs), $limit));
+    if ($opts['allow-spend']) {
+        $log->warn('--allow-spend given: the daily cap was not enforced.');
+    }
 }
 
 /** Is the live data file already the between-rounds placeholder? */

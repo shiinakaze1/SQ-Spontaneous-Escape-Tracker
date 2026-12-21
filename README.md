@@ -132,8 +132,8 @@ Airlines fare exactly 30% off, every Scoot fare exactly 15%, known airport
 codes, blackout days inside the month. Fail any check and the live site is left
 untouched and you get an email saying what broke.
 
-A day with no new round costs nothing at all; a round that does publish costs
-about $1. Setup is in [`DEPLOY.md`](DEPLOY.md), how it works in
+A day with no new round costs nothing at all; the run that finds a new round
+costs real API credit. Setup is in [`DEPLOY.md`](DEPLOY.md), how it works in
 [`tools/README.md`](tools/README.md). To try it without spending anything:
 
 ```sh

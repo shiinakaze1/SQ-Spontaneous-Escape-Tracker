@@ -185,8 +185,10 @@ a blank page or a download.
 Sign in at [platform.claude.com](https://platform.claude.com) → **API keys** →
 **Create key**. Copy it once; the console won't show it again.
 
-You'll need a little credit on the account. $5 covers well over a year at
-roughly $1 per round published.
+You'll need credit on the account. How much a round costs depends on how much
+searching it takes, so check **Usage** in the console after your first paid
+run rather than trusting an estimate — see *Cost* below, and the daily cap
+that stops a runaway cron.
 
 ### 2.4 Store the key outside the web root
 
@@ -261,7 +263,7 @@ blocks outbound HTTPS, which you'd need to raise with support.
 Expect `Validation passed: 218 fares for January 2027`. This exercises
 everything except the API calls, using a known-good round.
 
-**Costs about $1 — the real thing, without writing.**
+**Costs real credit — the real thing, without writing.**
 
 ```sh
 /opt/alt/php83/usr/bin/php tools/update-escapes.php --dry-run --verbose --force
@@ -277,8 +279,11 @@ Every command in 2.6 can be run as a **one-off cron job** instead. cPanel →
 **Cron Jobs**, set the time two or three minutes ahead, paste the command,
 save, wait for it to fire, read the email, then **delete the job**.
 
-Three rules for a test job, all different from the live one in 2.7:
+Four rules for a test job, all different from the live one in 2.7:
 
+- **Delete the job as soon as it has fired.** A cron job repeats; a test
+  should not. This matters most for the paid run in test 2 below, which bills
+  the account on every fire.
 - Put your address in cPanel's **Cron Email** box. For the live job you leave
   it empty; for a test it is how you see the result.
 - Keep `--verbose` and do **not** append `>/dev/null 2>&1`. That redirect is
@@ -330,18 +335,35 @@ Expect `Official page: January 2027 (book by 2026-12-31), 8 fare tables, 101
 rows`. If the table and row counts come back as `0`, the fetch worked but the
 parse did not — that is the thing to report, not a missing extension.
 
-The step above stops before the model is involved. To exercise the whole
-extraction, **which costs roughly $1 of API credit**, add the paid run —
-`--dry-run` writes nothing and leaves the result in
-`tools/state/dry-run-escapes.js`:
+The step above stops before the model is involved, and it is the one to run
+as a cron job.
+
+> ### Do not put a paid run in a cron job
+>
+> The command below reaches the model and **bills your account every single
+> time it fires**. A cron job is a repeating thing. Worse, this exact
+> combination never stands itself down: `--force` skips the "already have
+> it" check, and `--dry-run` returns before writing the state file that
+> would stop a repeat. Left in cPanel's cron list it will keep charging you
+> until you notice.
+>
+> If you want to run it, run it **once**, from cPanel → **Terminal** if you
+> have it. If cron is your only way to run anything, create the job, let it
+> fire once, and **delete it in the same sitting** — before you go and look
+> at the result.
 
 ```
 /opt/alt/php83/usr/bin/php $HOME/sq.shiina.sg/tools/update-escapes.php --dry-run --force --verbose
 ```
 
-Drop `--dry-run` when you want it to actually publish. Run from the cleared
-state of test 1, that is the full round trip: empty site → real extraction
-→ fares back on the map.
+`--dry-run` writes nothing and leaves the result in
+`tools/state/dry-run-escapes.js`. Drop it when you want it to actually
+publish. Run from the cleared state of test 1, that is the full round trip:
+empty site → real extraction → fares back on the map.
+
+The updater will not let this happen more than three times in 24 hours — see
+*Cost* → *The daily cap* — but the cap is a backstop, not permission to
+leave a paid job scheduled.
 
 ### 2.7 Schedule it
 
@@ -764,12 +786,42 @@ The full list of checks is in [`tools/README.md`](tools/README.md).
 |---|---|
 | A day before the round appears | **$0** — one HTTP fetch, no API call |
 | A day after it has been found | **$0** — stands down, no request at all |
-| The run that finds a new round | **~$1** |
-| Per year | **~$12** |
+| The run that finds a new round | **paid** — see below |
+| `--check`, `--dump`, `--fixture=...` | **$0** — these never reach the model |
 
-Setting `'includeScoot' => false` in config drops it to roughly $0.30 a round
+**Only one kind of run costs anything**: one that reaches the model, which
+means a plain run that has found a new round, or anything with `--force`
+that is not also `--fixture=`. A paid run makes up to three model calls —
+a web search for Scoot, sometimes a second for Singapore Airlines, and the
+structuring call that transcribes every fare at effort `high` with up to
+128,000 output tokens.
+
+**I am not going to put a number on that here.** An earlier version of this
+guide said "about $1 per round" and "$5 covers well over a year"; that was a
+guess and it was wrong by a lot. The authoritative figure is your own, at
+[platform.claude.com](https://platform.claude.com) → **Usage**, which bills
+each request. Look there after your first paid run and you will know your
+real per-round cost rather than mine.
+
+Setting `'includeScoot' => false` in config removes one of the web searches
 and makes every published fare come from Singapore Airlines directly, at the
 cost of the ~90 Scoot Economy fares.
+
+### The daily cap
+
+Because a paid run is easy to trigger by accident, the updater refuses more
+than **three paid runs in any rolling 24 hours** and stops before spending:
+
+```
+Stopping before the paid step: 3 paid runs already in the last 24 hours...
+```
+
+Change it with `'maxApiRunsPerDay'` in `tools/config.php` (`0` disables it),
+or pass `--allow-spend` for a single deliberate extra run. The count lives in
+`tools/state/api-runs.json` and is written *before* the calls are made, so a
+run that fails halfway still counts — a failing run is exactly the kind that
+repeats. `--check`, `--dump` and `--fixture=` are never counted, because they
+never reach the model.
 
 ---
 
@@ -793,6 +845,7 @@ Everything lands in `sq.shiina.sg/tools/logs/update.log`.
 | Validation rejects many fares at ~29.99% | A source published rounded figures. Read `tools/state/last-research.txt` and correct by hand |
 | Nothing in the log at all | Cron isn't firing. Check the PHP path is absolute and the script path is right |
 | Cron emails ``unexpected EOF while looking for matching `"'`` | The command contains a `%`, which cron treats as end-of-command. Escape it as `\%`, or rewrite without it (see 2.1) |
+| `Stopping before the paid step` | The daily cap tripped: three paid runs in 24 hours. Almost always a cron job still scheduled, or one failing and retrying. Find it in cPanel → Cron Jobs and delete it. `--allow-spend` overrides for one deliberate run |
 | Log only says "Standing down" | Working as intended — it already has this month's round. `--check` shows the full picture, and `--force` overrides |
 | No email, but the log looks fine | `fromEmail` isn't a real mailbox on your domain |
 

@@ -43,6 +43,13 @@ return [
     // which makes each run cheaper and fully authoritative.
     'includeScoot' => true,
 
+    // Hard cap on paid runs in any rolling 24 hours. Publishing a round needs
+    // exactly one; the daily hunt is free until the day it finds something.
+    // Anything past a couple in a day is a misconfigured or failing cron, so
+    // this stops it rather than letting it bill the account all night. A
+    // deliberate extra run: pass --allow-spend. 0 disables the cap.
+    'maxApiRunsPerDay' => 3,
+
     // ---- paths -------------------------------------------------------------
 
     // The file the site reads. Must be writable by the cron user.
