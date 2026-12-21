@@ -6,4 +6,6 @@ tools/backups/
 vendor/
 composer.lock
 
+*.zip
+make-bundles.sh
 .DS_Store

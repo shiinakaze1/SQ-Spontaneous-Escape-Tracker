@@ -170,6 +170,7 @@ import('./data/escapes.js').then(m => {
 index.html              page structure
 .htaccess               compression, MIME types, caching for Apache/cPanel
 .cpanel.yml             what cPanel copies where, on every git push
+make-bundles.sh         builds the two upload zips, for deploying without git
 css/style.css           design tokens and all styling
 js/app.js               filtering, table, detail panel, state
 js/map.js               projection, markers, great-circle arcs, pan and zoom

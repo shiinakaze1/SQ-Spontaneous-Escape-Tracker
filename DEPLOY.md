@@ -4,8 +4,13 @@ End to end: the site, then the monthly updater. About 20 minutes the first
 time. Nothing here needs SSH except Composer, and there's a workaround for
 that if your plan doesn't offer it.
 
-Every path below is already set for this account: cPanel user `shiinamaru`, site
-at `/home/shiinamaru/sq.shiina.sg`. If you move the site, the one place that must
+**This install deploys by [Part 4.2](#42-git-with-cpanel-pulling-from-github)** —
+a public GitHub repository, cloned over HTTPS by cPanel, deployed with
+`.cpanel.yml`. Part 1 is the manual fallback; Part 3 is the SSH route and is
+not in use.
+
+Paths below are written against the site root `~/sq.shiina.sg`, where `~` is
+your cPanel home directory. If you move the site, the one place that must
 change is `DEPLOYPATH` in [`.cpanel.yml`](.cpanel.yml).
 
 ---
@@ -16,19 +21,27 @@ The site is static HTML, CSS and JavaScript. No PHP, no database.
 
 ### 1.1 Upload
 
-> Prefer to push with Git and never touch a zip again? Skip to
-> **[Part 3](#part-3--deploying-with-git-instead-of-uploading-a-zip)** — it
-> replaces 1.1 and 1.2, and the rest of Part 1 and all of Part 2 still apply.
+> Prefer to push with Git and never touch a zip again?
+> **[Part 3](#part-3--deploying-with-git-instead-of-uploading-a-zip)** replaces
+> 1.1 and 1.2. No SSH client? **[Part 4](#part-4--deploying-without-ssh)** has
+> four routes that do not need one, including Git. The rest of Part 1 and all
+> of Part 2 apply either way.
 
-Build the bundle on your Mac, from the project folder:
+Build the bundles on your Mac, from the project folder:
 
 ```sh
-zip -r escapes-site.zip index.html .htaccess css js data tools \
-  -x '*.DS_Store' 'tools/config.php' 'tools/state/*' 'tools/logs/*' 'tools/backups/*'
+sh make-bundles.sh
 ```
 
-Then in cPanel → **File Manager** → `sq.shiina.sg` → **Upload**, drop the zip in,
-right-click it → **Extract**, and delete the zip afterwards.
+Then in cPanel → **File Manager** → `sq.shiina.sg` → **Upload**, drop in
+`escapes-full.zip`, right-click it → **Extract**, and delete the zip
+afterwards.
+
+> Use `escapes-full.zip` **only this once**. Once the updater has run, the
+> server's `data/escapes.js` and `tools/airports.json` are newer than the
+> committed copies, and re-extracting the full bundle would revert your fares
+> to an old round. For every update after today use `escapes-update.zip`, which
+> leaves those two alone — see [Part 4](#part-4--deploying-without-ssh).
 
 For a subfolder instead, extract into `sq.shiina.sg/escapes`. Every path in the
 site is relative, so it works either way.
@@ -108,7 +121,7 @@ roughly $1 per round published.
 ### 2.4 Store the key outside the web root
 
 This is the step worth getting right. In **File Manager**, navigate up out of
-`sq.shiina.sg` to your home directory `/home/shiinamaru`, then **+ File** →
+`sq.shiina.sg` to your home directory `~`, then **+ File** →
 `.anthropic-key`. Right-click it → **Edit**, paste the key with no quotes, no
 `export`, and no trailing newline if you can help it. Save.
 
@@ -208,7 +221,7 @@ hand:
 Command:
 
 ```
-/usr/local/bin/ea-php83 /home/shiinamaru/sq.shiina.sg/tools/update-escapes.php >/dev/null 2>&1
+/usr/local/bin/ea-php83 $HOME/sq.shiina.sg/tools/update-escapes.php >/dev/null 2>&1
 ```
 
 Use the absolute PHP path from 2.1 — cron's `PATH` is minimal and bare `php`
@@ -256,9 +269,9 @@ curl -sI https://shiina.sg/tools/logs/update.log | head -1
 
 If either returns `200`, `tools/.htaccess` didn't upload or your host ignores
 `.htaccess`. Stop and fix it before the cron runs: move the whole `tools/`
-directory to `/home/shiinamaru/escapes-tools/` (outside the document root), update
+directory to `~/escapes-tools/` (outside the document root), update
 `dataFile` in `config.php` to point back at
-`/home/shiinamaru/sq.shiina.sg/data/escapes.js`, and change the cron path to match.
+`~/sq.shiina.sg/data/escapes.js`, and change the cron path to match.
 
 ---
 
@@ -287,10 +300,10 @@ apart:
 
 | | Path | Written by |
 | --- | --- | --- |
-| Repository | `/home/shiinamaru/repositories/escapes` | you, by pushing |
-| Live site | `/home/shiinamaru/sq.shiina.sg` | the deployment |
-| Fare data | `/home/shiinamaru/sq.shiina.sg/data/escapes.js` | the cron |
-| Gazetteer | `/home/shiinamaru/sq.shiina.sg/tools/airports.json` | the cron |
+| Repository | `~/repositories/escapes` | you, by pushing |
+| Live site | `~/sq.shiina.sg` | the deployment |
+| Fare data | `~/sq.shiina.sg/data/escapes.js` | the cron |
+| Gazetteer | `~/sq.shiina.sg/tools/airports.json` | the cron |
 
 Nothing writes to the repository except your pushes, so it stays clean, and the
 cron keeps ownership of the two files it maintains. `.cpanel.yml` seeds those
@@ -310,7 +323,7 @@ cPanel-hosted repositories do not accept username-and-password remote URLs, so
 it is SSH keys or nothing.
 
 ```sh
-ssh shiinamaru@shiina.sg echo ok     # must print: ok
+ssh USER@shiina.sg echo ok     # must print: ok
 ```
 
 If that hangs or refuses, the SSH host is not the same as the website address.
@@ -324,17 +337,19 @@ remote` URL below.
 Edit the one marked line in `.cpanel.yml`:
 
 ```yaml
-- export DEPLOYPATH=/home/shiinamaru/sq.shiina.sg
+- export DEPLOYPATH="${HOME:-/home/$(id -un)}/sq.shiina.sg"
 ```
 
-That is already the document root of `sq.shiina.sg`. It is the only line in
-the file that is specific to this account, so it is the one thing to change if
-the site ever moves.
+That resolves to the document root of `sq.shiina.sg`. It is written as `$HOME`
+rather than a literal `/home/<user>` path because this file has to be committed
+for cPanel to deploy, and a public repository would otherwise publish your
+cPanel account name. If a deploy ever fails on it, replace the whole value with
+the literal path and try again.
 
 ### 3.4 Start the repository on your Mac
 
 ```sh
-cd /Users/aloysiuslim/Documents/Git/Spontaneous
+cd /path/to/Spontaneous
 git init
 git add -A
 git commit -m "Spontaneous Escapes radar"
@@ -353,18 +368,18 @@ cPanel → **Files → Git Version Control → Create**:
 | Field | Value |
 | --- | --- |
 | Clone a Repository | **off** |
-| Repository Path | `/home/shiinamaru/repositories/escapes` |
+| Repository Path | `~/repositories/escapes` |
 | Repository Name | `escapes` |
 
 ### 3.6 Push
 
 ```sh
-git remote add cpanel ssh://shiinamaru@shiina.sg/home/shiinamaru/repositories/escapes
+git remote add cpanel ssh://USER@shiina.sg~/repositories/escapes
 git push -u cpanel main
 ```
 
 On a nonstandard SSH port put it in the URL —
-`ssh://shiinamaru@shiina.sg:2222/home/...` — or give the host an entry in
+`ssh://USER@shiina.sg:2222/home/...` — or give the host an entry in
 `~/.ssh/config`.
 
 That push is all it takes. cPanel adds a post-receive hook to every repository
@@ -411,7 +426,7 @@ Update from Remote**, then **Deploy HEAD Commit** — or on a schedule, with a
 cron job:
 
 ```sh
-/usr/bin/uapi VersionControlDeployment create repository_root=/home/shiinamaru/repositories/escapes
+/usr/bin/uapi VersionControlDeployment create repository_root=~/repositories/escapes
 ```
 
 On CloudLinux that binary lives at `/usr/local/cpanel/bin/uapi` instead.
@@ -435,6 +450,150 @@ On CloudLinux that binary lives at `/usr/local/cpanel/bin/uapi` instead.
 To deliberately force the committed `data/escapes.js` or `tools/airports.json`
 back onto the server, delete the server copy and deploy again; `cp -n` will then
 seed it.
+
+## Part 4 — deploying without SSH
+
+Part 3 needs an SSH client. If you would rather not use one, there are four
+other routes. The first still gives you full Git version control.
+
+| Route | History | Per update | Needs |
+| --- | --- | --- | --- |
+| **4.2** cPanel pulls from GitHub | full, on the server | push, then two clicks | a GitHub account |
+| **4.3** FTPS from a desktop client | local only | drag a folder | an FTP account |
+| **4.4** Zip through File Manager | local only | upload, extract | nothing |
+| **4.5** Web Disk in Finder | local only | copy files | nothing |
+
+Whichever you pick, **two files on the server must never be overwritten** —
+`data/escapes.js` and `tools/airports.json`, both written by the monthly
+updater. The committed copies go stale the moment the cron runs, so re-uploading
+them silently reverts your fares to an old round. 4.2 handles this through
+`.cpanel.yml`; for the rest, [`make-bundles.sh`](make-bundles.sh) builds a
+bundle that simply leaves them out.
+
+### 4.1 Build the bundles
+
+```sh
+sh make-bundles.sh
+```
+
+| Bundle | Use it |
+| --- | --- |
+| `escapes-full.zip` | **once**, on a clean account — includes the two files above, to seed them |
+| `escapes-update.zip` | **every time after** — safe to extract over a live site with overwrite on |
+
+Both leave out `tools/config.php`, `tools/state`, `tools/logs`,
+`tools/backups` and `vendor/`, so your key and run state are never in a file
+you upload. Both land exactly the same files as the Git route in Part 3.
+
+### 4.2 Git, with cPanel pulling from GitHub
+
+This keeps everything Part 3 gives you — `.cpanel.yml`, the protection for the
+two server-owned files, rollback to any commit — with no SSH from your Mac.
+
+1. Create a repository on GitHub and push to it over HTTPS, using GitHub
+   Desktop or `git push` with a personal access token. No SSH key needed.
+
+2. cPanel → **Files → Git Version Control → Create**, with **Clone a
+   Repository** switched **on**:
+
+   | Field | Value |
+   | --- | --- |
+   | Clone URL | your GitHub repository |
+   | Repository Path | `~/repositories/escapes` |
+
+   **An HTTPS clone URL only works for a public repository.** cPanel does not
+   support private repositories over HTTPS — it rejects credentials inside a
+   remote URL, and its own documentation says private access requires SSH. If
+   you want the repository private, the clone URL has to be the SSH form
+   `git@github.com:you/escapes.git`, with the server's public key added to
+   GitHub as a **deploy key** (GitHub → repo → Settings → Deploy keys). That is
+   the *server* authenticating to GitHub, so you still never open an SSH
+   session yourself — but it does need SSH enabled on the account.
+
+3. To deploy: **Git Version Control → Manage → Pull or Deploy** → *Update from
+   Remote*, then *Deploy HEAD Commit*.
+
+So each update is: commit and push to GitHub, then two buttons in cPanel.
+
+The deploy half can be put on a schedule, in cPanel → Cron Jobs:
+
+```sh
+/usr/bin/uapi VersionControlDeployment create repository_root=~/repositories/escapes
+```
+
+On CloudLinux that binary is at `/usr/local/cpanel/bin/uapi`. Note this deploys
+whatever commit the server has already pulled — I have not confirmed a
+documented API for the *pull* step, so treat *Update from Remote* as a button
+you press, and the cron as a convenience rather than full automation. If you
+want a push to deploy with nothing else to do, that is Part 3 and it needs SSH.
+
+> **What a public repository exposes.** `.cpanel.yml` has to be committed for
+> cPanel to deploy at all, so whatever is in it is public. It is written with
+> `$HOME` rather than a literal `/home/<user>` path for exactly that reason, and
+> no committed file names the cPanel account. What does remain visible is the
+> site root directory name, `sq.shiina.sg`, which is the public domain anyway.
+> There is no key material anywhere in the repository — `tools/config.php` is
+> gitignored and the API key lives in `~/.anthropic-key`, outside the project.
+
+### 4.3 FTP, from a desktop client
+
+cPanel → **Files → FTP Accounts** → create one with its directory set to
+`~/sq.shiina.sg`, so the account cannot reach the rest of your
+home directory.
+
+In FileZilla, Cyberduck or Transmit, connect with **FTP over TLS (explicit)**
+on port 21 — not plain FTP, which sends your password in the clear. Some hosts
+expose SFTP on port 22 instead; that is SSH underneath, so skip it if SSH is
+what you are avoiding.
+
+The reliable way to use it is to upload `escapes-update.zip` and extract it in
+File Manager, rather than dragging the tree across and relying on yourself to
+remember the exclusions. If you do drag files directly, never upload:
+
+```
+data/escapes.js      tools/config.php     tools/logs/
+tools/airports.json  tools/state/         tools/backups/      vendor/
+```
+
+### 4.4 Zip through File Manager
+
+The simplest route, and it needs nothing installed.
+
+1. `sh make-bundles.sh` on your Mac
+2. cPanel → **File Manager** → `sq.shiina.sg` → **Upload**
+3. Drop in `escapes-update.zip` (or `escapes-full.zip` the first time)
+4. Right-click it → **Extract**, let it overwrite
+5. Delete the zip afterwards
+
+### 4.5 Web Disk
+
+cPanel → **Files → Web Disk** → enable it for your account, then on your Mac,
+Finder → **Go → Connect to Server** with the URL cPanel shows. The account
+mounts as a volume and you copy files across like any folder. Same exclusion
+list as 4.3.
+
+Convenient for a one-line fix; slower than a zip for a full update.
+
+### 4.6 Version control without any of this
+
+Server-side Git and local Git are separate things. Even if you deploy by zip,
+you can still keep the history on your Mac:
+
+```sh
+git add -A
+git commit -m "what changed"
+```
+
+That alone gives you a diff of every change and the ability to roll back —
+`git checkout` the old commit, rebuild the bundle, upload it. The only thing
+you lose by not using Part 3 is deployment happening on push.
+
+### 4.7 A note on cPanel's Terminal
+
+cPanel has a browser-based **Terminal** (under Advanced, if your host enables
+it). It is a shell on the server without an SSH client, so it covers the one
+step in Part 2 that genuinely needs a shell — `composer install` — and lets you
+run the updater by hand. Worth checking for even if you deploy by zip.
 
 ## What a run actually does
 

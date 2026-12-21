@@ -19,7 +19,11 @@
 deployment:
   tasks:
     # ---- where the live site lives on the server ---------------------------
-    - export DEPLOYPATH=/home/shiinamaru/sq.shiina.sg
+    # Written as $HOME rather than /home/<user> so this file, which has to be
+    # committed for cPanel to deploy at all, does not publish the account name
+    # when the repository is public. id -un is a fallback for the unlikely case
+    # of HOME being unset in the deployment environment.
+    - export DEPLOYPATH="${HOME:-/home/$(id -un)}/sq.shiina.sg"
 
     - /bin/mkdir -p $DEPLOYPATH/css $DEPLOYPATH/js $DEPLOYPATH/data
     - /bin/mkdir -p $DEPLOYPATH/tools/src $DEPLOYPATH/tools/fixtures
