@@ -271,6 +271,78 @@ everything except the API calls, using a known-good round.
 result against what's there. The rendered file lands in
 `tools/state/dry-run-escapes.js`. Look at it before going further.
 
+### 2.6b Running those tests without a shell
+
+Every command in 2.6 can be run as a **one-off cron job** instead. cPanel →
+**Cron Jobs**, set the time two or three minutes ahead, paste the command,
+save, wait for it to fire, read the email, then **delete the job**.
+
+Three rules for a test job, all different from the live one in 2.7:
+
+- Put your address in cPanel's **Cron Email** box. For the live job you leave
+  it empty; for a test it is how you see the result.
+- Keep `--verbose` and do **not** append `>/dev/null 2>&1`. That redirect is
+  what makes the live job quiet, and it would throw away the output you are
+  testing for.
+- Use absolute paths throughout, including after `--fixture=`. Cron starts in
+  your home directory, not the site folder.
+
+#### Test 1 — the "no round open" page
+
+Clears the live fares and switches the site to the between-rounds page, the
+state it reaches by itself at the end of every month. Try it as a dry run
+first, which writes nothing:
+
+```
+/opt/alt/php83/usr/bin/php $HOME/sq.shiina.sg/tools/update-escapes.php --dump --dry-run --verbose
+```
+
+Then for real:
+
+```
+/opt/alt/php83/usr/bin/php $HOME/sq.shiina.sg/tools/update-escapes.php --dump --verbose
+```
+
+Load the site: the map, filters and table are gone, replaced by a card
+explaining that no round is open and when the next is due. The old data is
+backed up to `tools/backups/` first.
+
+> **Restore it afterwards — this does not undo itself.** The daily run
+> stands down while the round it last published is still the current one, and
+> clearing the page does not change that record. Left alone, the site stays
+> empty until Singapore Airlines publishes the *next* round. Putting it back
+> costs nothing:
+>
+> ```
+> /opt/alt/php83/usr/bin/php $HOME/sq.shiina.sg/tools/update-escapes.php --fixture=$HOME/sq.shiina.sg/tools/fixtures/jan-2027.json --force --verbose
+> ```
+
+#### Test 2 — reading the fares off the Singapore Airlines site
+
+Free, and the one that matters most on a new server — it proves the host can
+reach singaporeair.com and that the page parser works there:
+
+```
+/opt/alt/php83/usr/bin/php $HOME/sq.shiina.sg/tools/update-escapes.php --check --verbose
+```
+
+Expect `Official page: January 2027 (book by 2026-12-31), 8 fare tables, 101
+rows`. If the table and row counts come back as `0`, the fetch worked but the
+parse did not — that is the thing to report, not a missing extension.
+
+The step above stops before the model is involved. To exercise the whole
+extraction, **which costs roughly $1 of API credit**, add the paid run —
+`--dry-run` writes nothing and leaves the result in
+`tools/state/dry-run-escapes.js`:
+
+```
+/opt/alt/php83/usr/bin/php $HOME/sq.shiina.sg/tools/update-escapes.php --dry-run --force --verbose
+```
+
+Drop `--dry-run` when you want it to actually publish. Run from the cleared
+state of test 1, that is the full round trip: empty site → real extraction
+→ fares back on the map.
+
 ### 2.7 Schedule it
 
 cPanel → **Cron Jobs** → **Add New Cron Job**.

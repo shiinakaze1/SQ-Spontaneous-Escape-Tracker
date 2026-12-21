@@ -23,10 +23,12 @@ declare(strict_types=1);
  *   php tools/update-escapes.php --dry-run           do everything but write
  *   php tools/update-escapes.php --fixture=FILE      skip the API, use saved JSON
  *   php tools/update-escapes.php --force             republish the current cycle
+ *   php tools/update-escapes.php --dump              clear the site to "no round open"
  *   php tools/update-escapes.php --expect=2027-02    override the month to look for
  *   php tools/update-escapes.php --verbose           also print to the terminal
  *
- * Requires PHP 8.1 or newer.
+ * Requires PHP 8.2 or newer (the page reader alone needs only 8.0; the floor
+ * comes from the Anthropic SDK's dependencies).
  */
 
 namespace Escapes;
@@ -60,6 +62,7 @@ $config = require $configFile;
 
 $opts = [
     'dry-run' => false, 'force' => false, 'verbose' => false, 'check' => false,
+    'dump'    => false,
     'fixture' => null,  'expect' => null,
 ];
 foreach (array_slice($argv, 1) as $arg) {
@@ -67,6 +70,7 @@ foreach (array_slice($argv, 1) as $arg) {
     elseif ($arg === '--force')    { $opts['force'] = true; }
     elseif ($arg === '--verbose')  { $opts['verbose'] = true; }
     elseif ($arg === '--check')    { $opts['check'] = true; }
+    elseif ($arg === '--dump')     { $opts['dump'] = true; }
     elseif (str_starts_with($arg, '--fixture=')) { $opts['fixture'] = substr($arg, 10); }
     elseif (str_starts_with($arg, '--expect='))  { $opts['expect']  = substr($arg, 9); }
     else {
@@ -126,6 +130,33 @@ function run(array $config, array $opts, Logger $log, string $root): int
         : null;
     if (!is_array($previous)) {
         $previous = null;
+    }
+
+    // ---- --dump: clear the site on demand ----------------------------------
+    //
+    // The automatic clear below only fires once booking has really closed, so
+    // the "no round open" page is otherwise unseeable for most of the month.
+    // This does the same thing on request. It stops the run afterwards: the
+    // point is to look at the empty page, not to spend a dollar refilling it a
+    // second later.
+
+    if ($opts['dump']) {
+        if ($previous === null) {
+            $log->info('Nothing to clear: no round has been published yet.');
+        } elseif (isDormant($config['dataFile'])) {
+            $log->info('Already clear: the site is showing "no round open".');
+        } elseif ($opts['dry-run']) {
+            $log->info(sprintf(
+                'Dry run: would clear the %d fares of the %s round and switch the page to "no round open".',
+                count($previous['routes'] ?? []), $previous['cycle'] ?? 'current'
+            ));
+        } else {
+            dumpData($config, $log, $gazetteer, $previous, true);
+            $log->warn('This does not undo itself: the daily run stands down while the round it '
+                . 'last published is still current. Restore with '
+                . '--fixture=tools/fixtures/jan-2027.json --force, or --force to fetch it again.');
+        }
+        return 0;
     }
 
     // ---- has the round we are showing stopped being bookable? --------------
@@ -418,7 +449,7 @@ function isDormant(string $path): bool
  * @param array<string,mixed> $gazetteer
  * @param array<string,mixed> $previous
  */
-function dumpData(array $config, Logger $log, array $gazetteer, array $previous): void
+function dumpData(array $config, Logger $log, array $gazetteer, array $previous, bool $forced = false): void
 {
     $target = $config['dataFile'];
     $js     = (new Writer($gazetteer))->renderDormant($previous);
@@ -442,18 +473,33 @@ function dumpData(array $config, Logger $log, array $gazetteer, array $previous)
     }
     @chmod($target, 0644);
 
-    $log->info(sprintf(
-        'Booking for %s closed on %s. Cleared %d fares; the site now says no round is open.',
-        $cycle, $previous['bookClose'], $fares
-    ));
+    $log->info($forced
+        ? sprintf('Cleared %d fares of the %s round on request; the site now says no round is open.',
+            $fares, $cycle)
+        : sprintf('Booking for %s closed on %s. Cleared %d fares; the site now says no round is open.',
+            $cycle, $previous['bookClose'] ?? 'an earlier date', $fares));
 
     notify($config, $log, 'Spontaneous Escapes: no round open', implode("\n", [
-        'The ' . $cycle . ' round stopped accepting bookings on ' . $previous['bookClose']
-            . ', so its ' . $fares . ' fares have been cleared from the site.',
+        $forced
+            ? 'The ' . $cycle . ' round and its ' . $fares . ' fares were cleared from the site '
+              . 'on request (--dump). Booking for it has not necessarily closed.'
+            : 'The ' . $cycle . ' round stopped accepting bookings on ' . ($previous['bookClose'] ?? 'an earlier date')
+              . ', so its ' . $fares . ' fares have been cleared from the site.',
         '',
         'The page now says there is no round open and shows when the next one is due.',
-        'Nothing is needed from you: the daily run keeps looking, and the site fills',
-        'itself back in on the day Singapore Airlines publishes the next round.',
+        '',
+        $forced
+            // The daily run will NOT undo this. It stands down while the round it
+            // last published is still the current one, and clearing the site does
+            // not change that record — so the page stays empty until the next
+            // round appears, or until you put the data back yourself.
+            ? "This will not undo itself. The daily run sees that it has already published\n"
+              . "the current round and stands down, so the site stays empty until Singapore\n"
+              . "Airlines publishes the next round. To put it back now, run:\n"
+              . '  ' . PHP_BINARY . ' ' . __FILE__ . " --fixture=tools/fixtures/jan-2027.json --force\n"
+              . 'or run it with --force to fetch the current round again (this costs a little).'
+            : "Nothing is needed from you: the daily run keeps looking, and the site fills\n"
+              . 'itself back in on the day Singapore Airlines publishes the next round.',
         '',
         'The cleared data is kept in ' . $config['backupDir'] . ' if you want it back.',
     ]));

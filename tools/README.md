@@ -154,7 +154,15 @@ php tools/update-escapes.php --verbose         # ...and print to the terminal
 php tools/update-escapes.php --dry-run         # do everything except write
 php tools/update-escapes.php --expect=2027-03  # look for a specific month
 php tools/update-escapes.php --force           # republish the current cycle
+php tools/update-escapes.php --dump            # clear the site to "no round open"
 ```
+
+`--dump` does on demand what the lapse check does automatically once booking
+closes: backs the data up and switches the page to "no round open". It then
+stops, rather than spending money refilling the site a second later. **It
+does not undo itself** — the daily run stands down while the round it last
+published is still the current one, so the page stays empty until you restore
+it with `--fixture=... --force` or a plain `--force`.
 
 `--check` is the one to reach for when something looks wrong. It ignores the
 stand-down, fetches the page, and reports what this month is waiting for, what
