@@ -23,6 +23,16 @@ no marker file to reset.
 
 `--check` and `--force` both bypass the stand-down.
 
+From the 1st to the 13th of each month the run exits before fetching
+anything at all: Singapore Airlines publishes from mid-month, so there is
+nothing to find, and an unreadable page in that window would otherwise send
+the run to the paid search for nothing. `'huntFromDay'` in config moves the
+boundary; `1` looks every day. The 1st still clears an expired round off the
+site, which needs no network.
+
+All dates are evaluated in `Asia/Singapore`, matching the promotion's own
+11.59pm SGT deadline rather than whatever the host is set to.
+
 A run also asks whether the round currently on the site still accepts bookings.
 Once it does not, the fares are cleared and the page switches to saying no
 round is open — and then the hunt carries on in the same run, so a round

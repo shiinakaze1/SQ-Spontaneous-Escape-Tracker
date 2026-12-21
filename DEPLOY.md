@@ -395,6 +395,37 @@ nothing to do with the version your domain is set to.
 Leave cPanel's own "Cron Email" box empty; the script sends its own mail, and
 you'd otherwise get a message every single day.
 
+#### The first half of the month is skipped entirely
+
+Singapore Airlines publishes from mid-month onwards, so a fetch on the 3rd
+asks a question that cannot yet be answered yes. From the 1st to the 13th the
+run makes **no HTTP request at all** and exits:
+
+```
+Day 7: too early to look. Singapore Airlines publishes from mid-month, so the
+hunt starts on the 14th. Nothing fetched, nothing spent.
+```
+
+That is `'huntFromDay' => 14` in `tools/config.php`; set it to `1` to look
+every day. `--check`, `--force` and `--dump` ignore it, so diagnostics and
+deliberate runs still work on the 5th.
+
+It is not only about saving a request. An unreadable page sends a run to the
+paid web-search fallback, and between rounds an unreadable page is exactly
+what the official page might be — so the blackout removes the one way an
+early-month run could spend money for nothing.
+
+**The 1st still clears the site.** The expired round has to come off, and that
+is local work: no network, no model. Only the hunt is skipped.
+
+#### Dates are Singapore dates
+
+The script pins itself to `Asia/Singapore` (`'timezone'` in config). Booking
+closes at 11.59pm SGT and the travel month is a Singapore month, so the month
+boundary and the hunt window have to agree with that. Shared hosts commonly
+run UTC, which would roll the month over eight hours early and move the hunt
+window by a day. Log timestamps are SGT for the same reason.
+
 #### What it does across a month
 
 A run in January is waiting for the **February** round, because that is what

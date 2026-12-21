@@ -59,6 +59,13 @@ if (!is_file($configFile)) {
 }
 $config = require $configFile;
 
+// Every date this script reasons about belongs to Singapore: the booking
+// deadline is 11.59pm SGT, the travel month is a Singapore month, and the
+// round is published on a Singapore afternoon. Shared hosts commonly run UTC,
+// which would roll the month over eight hours early and move the hunt window
+// by a day. Pin it rather than inherit it.
+date_default_timezone_set($config['timezone'] ?? 'Asia/Singapore');
+
 // -- arguments ---------------------------------------------------------------
 
 $opts = [
@@ -212,6 +219,30 @@ function run(array $config, array $opts, Logger $log, string $root): int
             return 0;
         }
         $log->info('Waiting for the ' . $target . ' round; currently holding ' . $previous['cycle'] . '.');
+    }
+
+    // ---- too early in the month to be looking? ------------------------------
+    //
+    // Singapore Airlines publishes from mid-month onwards, so a fetch on the
+    // 3rd is asking a question whose answer cannot yet be yes. Skipping the
+    // first half of the month costs nothing in coverage and removes the only
+    // way an early-month run can spend: an unreadable page sends the run to
+    // the paid web-search fallback, and between rounds an unreadable page is
+    // exactly what you might get.
+    //
+    // This sits after the clear-out above on purpose. The 1st is when the
+    // expired round has to come off the site, and that is local work with no
+    // network and no model behind it.
+
+    $huntFrom = (int) ($config['huntFromDay'] ?? 14);
+    if ($huntFrom > 1 && !$opts['force'] && !$opts['check'] && $opts['fixture'] === null
+        && (int) date('j') < $huntFrom) {
+        $log->info(sprintf(
+            'Day %d: too early to look. Singapore Airlines publishes from mid-month, so the hunt '
+            . 'starts on the %dth. Nothing fetched, nothing spent.',
+            (int) date('j'), $huntFrom
+        ));
+        return 0;
     }
 
     // ---- get a payload, from a fixture or from the model --------------------

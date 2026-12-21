@@ -50,6 +50,19 @@ return [
     // filter, and brings it back by itself if you set this to true again.
     'includeScoot' => false,
 
+    // The clock this script works in. The promotion's own deadlines are SGT,
+    // so the month boundary and the hunt window should be too, whatever the
+    // server happens to be set to.
+    'timezone' => 'Asia/Singapore',
+
+    // Day of the month the hunt starts. Singapore Airlines publishes from
+    // mid-month, so looking before this is asking a question that cannot yet
+    // be answered yes -- and an unreadable page early in the month is what
+    // sends a run to the paid search for nothing. Before this day the run
+    // makes no HTTP request at all; it still clears an expired round off the
+    // site on the 1st, which is local work. 1 disables the rule.
+    'huntFromDay' => 14,
+
     // Hard cap on paid runs in any rolling 24 hours. Publishing a round needs
     // exactly one; the daily hunt is free until the day it finds something.
     // A measured run cost about $5, so this is deliberately tight: anything
