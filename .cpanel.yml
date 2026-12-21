@@ -18,8 +18,8 @@
 
 deployment:
   tasks:
-    # ---- the one line you must edit: your cPanel username ------------------
-    - export DEPLOYPATH=/home/USER/public_html
+    # ---- where the live site lives on the server ---------------------------
+    - export DEPLOYPATH=/home/shiinamaru/sq.shiina.sg
 
     - /bin/mkdir -p $DEPLOYPATH/css $DEPLOYPATH/js $DEPLOYPATH/data
     - /bin/mkdir -p $DEPLOYPATH/tools/src $DEPLOYPATH/tools/fixtures

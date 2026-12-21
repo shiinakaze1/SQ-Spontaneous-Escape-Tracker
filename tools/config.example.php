@@ -2,7 +2,7 @@
 /**
  * Copy to tools/config.php and fill in. tools/config.php is gitignored and
  * blocked from the web by tools/.htaccess, but the safest place for the key
- * is still outside public_html entirely — see the note on apiKey below.
+ * is still outside the document root entirely — see the note on apiKey below.
  */
 
 $home = getenv('HOME') ?: dirname(__DIR__, 2);
@@ -12,7 +12,7 @@ return [
 
     // Your Anthropic API key, from platform.claude.com -> API keys.
     //
-    // Better than pasting it here: keep it in a file above public_html, so a
+    // Better than pasting it here: keep it in a file above the document root, so a
     // web-server misconfiguration can never serve it. Create
     // ~/.anthropic-key containing just the key, chmod 600, and leave the
     // line below as it is.

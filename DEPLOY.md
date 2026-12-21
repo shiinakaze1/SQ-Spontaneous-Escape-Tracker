@@ -4,8 +4,9 @@ End to end: the site, then the monthly updater. About 20 minutes the first
 time. Nothing here needs SSH except Composer, and there's a workaround for
 that if your plan doesn't offer it.
 
-Replace `USER` with your cPanel username and `yourdomain.com` with your domain
-throughout.
+Every path below is already set for this account: cPanel user `shiinamaru`, site
+at `/home/shiinamaru/sq.shiina.sg`. If you move the site, the one place that must
+change is `DEPLOYPATH` in [`.cpanel.yml`](.cpanel.yml).
 
 ---
 
@@ -26,10 +27,10 @@ zip -r escapes-site.zip index.html .htaccess css js data tools \
   -x '*.DS_Store' 'tools/config.php' 'tools/state/*' 'tools/logs/*' 'tools/backups/*'
 ```
 
-Then in cPanel → **File Manager** → `public_html` → **Upload**, drop the zip in,
+Then in cPanel → **File Manager** → `sq.shiina.sg` → **Upload**, drop the zip in,
 right-click it → **Extract**, and delete the zip afterwards.
 
-For a subfolder instead, extract into `public_html/escapes`. Every path in the
+For a subfolder instead, extract into `sq.shiina.sg/escapes`. Every path in the
 site is relative, so it works either way.
 
 ### 1.2 Check it loaded
@@ -46,7 +47,7 @@ uploaded (see 1.3).
 
 `.htaccess` starts with a dot, so File Manager hides it by default. **Settings**
 (top right) → tick **Show Hidden Files** → **Save**. You should now see
-`.htaccess` in `public_html` and another in `public_html/tools`.
+`.htaccess` in `sq.shiina.sg` and another in `sq.shiina.sg/tools`.
 
 Both matter: the first sets compression and MIME types, the second is what
 stops anyone reading your API key.
@@ -54,7 +55,7 @@ stops anyone reading your API key.
 ### 1.4 Enable HTTPS
 
 cPanel → **SSL/TLS Status** → select your domain → **Run AutoSSL**. Once the
-certificate is active, edit `public_html/.htaccess` and uncomment the four
+certificate is active, edit `sq.shiina.sg/.htaccess` and uncomment the four
 lines in the *Force HTTPS* block at the bottom.
 
 Do this before the updater, so nothing is ever requested over plain HTTP.
@@ -81,11 +82,11 @@ plain `php` will not do.
 Over SSH (cPanel → **Terminal**, or an SSH client):
 
 ```sh
-cd ~/public_html/tools
+cd ~/sq.shiina.sg/tools
 composer install
 ```
 
-That creates `~/public_html/vendor/`.
+That creates `~/sq.shiina.sg/vendor/`.
 
 **No Composer or no SSH?** Run it on your Mac instead, in the project folder:
 
@@ -93,7 +94,7 @@ That creates `~/public_html/vendor/`.
 cd tools && composer install
 ```
 
-Then upload the resulting `vendor/` directory into `public_html/`. It's pure
+Then upload the resulting `vendor/` directory into `sq.shiina.sg/`. It's pure
 PHP with nothing compiled, so it transfers fine.
 
 ### 2.3 Get an API key
@@ -107,7 +108,7 @@ roughly $1 per round published.
 ### 2.4 Store the key outside the web root
 
 This is the step worth getting right. In **File Manager**, navigate up out of
-`public_html` to your home directory `/home/USER`, then **+ File** →
+`sq.shiina.sg` to your home directory `/home/shiinamaru`, then **+ File** →
 `.anthropic-key`. Right-click it → **Edit**, paste the key with no quotes, no
 `export`, and no trailing newline if you can help it. Save.
 
@@ -120,20 +121,20 @@ Over SSH it's one line:
 printf '%s' 'sk-ant-...' > ~/.anthropic-key && chmod 600 ~/.anthropic-key
 ```
 
-Because it sits above `public_html`, no web request can reach it even if
+Because it sits above the document root, no web request can reach it even if
 Apache is misconfigured.
 
 ### 2.5 Configure
 
-In File Manager, copy `public_html/tools/config.example.php` to
-`public_html/tools/config.php` (right-click → **Copy**, then rename), and edit
+In File Manager, copy `sq.shiina.sg/tools/config.example.php` to
+`sq.shiina.sg/tools/config.php` (right-click → **Copy**, then rename), and edit
 it.
 
 Two fields to set:
 
 ```php
-'notifyEmail' => 'you@yourdomain.com',
-'fromEmail'   => 'escapes@yourdomain.com',
+'notifyEmail' => 'you@shiina.sg',
+'fromEmail'   => 'escapes@shiina.sg',
 ```
 
 `fromEmail` must be a real mailbox on your own domain or the host will likely
@@ -152,7 +153,7 @@ Each step costs more than the last. Do them in order.
 **Free — does the official page read correctly?**
 
 ```sh
-cd ~/public_html
+cd ~/sq.shiina.sg
 /usr/local/bin/ea-php83 tools/update-escapes.php --check --verbose
 ```
 
@@ -207,7 +208,7 @@ hand:
 Command:
 
 ```
-/usr/local/bin/ea-php83 /home/USER/public_html/tools/update-escapes.php >/dev/null 2>&1
+/usr/local/bin/ea-php83 /home/shiinamaru/sq.shiina.sg/tools/update-escapes.php >/dev/null 2>&1
 ```
 
 Use the absolute PHP path from 2.1 — cron's `PATH` is minimal and bare `php`
@@ -244,20 +245,20 @@ the User-Agent note in `tools/README.md`.
 Last step, and don't skip it:
 
 ```sh
-curl -sI https://yourdomain.com/tools/config.php | head -1
+curl -sI https://shiina.sg/tools/config.php | head -1
 ```
 
 Expect `HTTP/1.1 403 Forbidden`. Also check:
 
 ```sh
-curl -sI https://yourdomain.com/tools/logs/update.log | head -1
+curl -sI https://shiina.sg/tools/logs/update.log | head -1
 ```
 
 If either returns `200`, `tools/.htaccess` didn't upload or your host ignores
 `.htaccess`. Stop and fix it before the cron runs: move the whole `tools/`
-directory to `/home/USER/escapes-tools/` (outside `public_html`), update
+directory to `/home/shiinamaru/escapes-tools/` (outside the document root), update
 `dataFile` in `config.php` to point back at
-`/home/USER/public_html/data/escapes.js`, and change the cron path to match.
+`/home/shiinamaru/sq.shiina.sg/data/escapes.js`, and change the cron path to match.
 
 ---
 
@@ -265,7 +266,7 @@ directory to `/home/USER/escapes-tools/` (outside `public_html`), update
 
 cPanel has a built-in **Git™ Version Control** feature. You push from your Mac,
 a hook on the server runs the commands in [`.cpanel.yml`](.cpanel.yml), and the
-files land in `public_html`. No more zip uploads, and every change is a commit
+files land in `sq.shiina.sg`. No more zip uploads, and every change is a commit
 you can roll back.
 
 `.cpanel.yml` is already in the project root. Exactly one line in it needs
@@ -286,17 +287,17 @@ apart:
 
 | | Path | Written by |
 | --- | --- | --- |
-| Repository | `/home/USER/repositories/escapes` | you, by pushing |
-| Live site | `/home/USER/public_html` | the deployment |
-| Fare data | `/home/USER/public_html/data/escapes.js` | the cron |
-| Gazetteer | `/home/USER/public_html/tools/airports.json` | the cron |
+| Repository | `/home/shiinamaru/repositories/escapes` | you, by pushing |
+| Live site | `/home/shiinamaru/sq.shiina.sg` | the deployment |
+| Fare data | `/home/shiinamaru/sq.shiina.sg/data/escapes.js` | the cron |
+| Gazetteer | `/home/shiinamaru/sq.shiina.sg/tools/airports.json` | the cron |
 
 Nothing writes to the repository except your pushes, so it stays clean, and the
 cron keeps ownership of the two files it maintains. `.cpanel.yml` seeds those
 two with `cp -n` — copy only if missing — so a fresh account gets them and an
 established one keeps whatever the cron has built up.
 
-> **Do not put the repository inside `public_html`.** The whole `.git`
+> **Do not put the repository inside `sq.shiina.sg`.** The whole `.git`
 > directory, every past commit included, would be downloadable by anyone.
 > `.htaccess` refuses `/.git` as a second line of defence, but the first line is
 > simply keeping it out of the web root.
@@ -309,19 +310,26 @@ cPanel-hosted repositories do not accept username-and-password remote URLs, so
 it is SSH keys or nothing.
 
 ```sh
-ssh USER@yourdomain.com echo ok     # must print: ok
+ssh shiinamaru@shiina.sg echo ok     # must print: ok
 ```
+
+If that hangs or refuses, the SSH host is not the same as the website address.
+cPanel → **SSH Access** shows the right one; on shared hosting it is often the
+server hostname (`sNNN.hostingcompany.com`) rather than your domain, and
+sometimes a nonstandard port. Whatever works there is what goes in the `git
+remote` URL below.
 
 ### 3.3 Set the deployment path
 
 Edit the one marked line in `.cpanel.yml`:
 
 ```yaml
-- export DEPLOYPATH=/home/USER/public_html
+- export DEPLOYPATH=/home/shiinamaru/sq.shiina.sg
 ```
 
-Replace `USER` with your cPanel username. On an addon domain, use that domain's
-document root instead.
+That is already the document root of `sq.shiina.sg`. It is the only line in
+the file that is specific to this account, so it is the one thing to change if
+the site ever moves.
 
 ### 3.4 Start the repository on your Mac
 
@@ -345,18 +353,18 @@ cPanel → **Files → Git Version Control → Create**:
 | Field | Value |
 | --- | --- |
 | Clone a Repository | **off** |
-| Repository Path | `/home/USER/repositories/escapes` |
+| Repository Path | `/home/shiinamaru/repositories/escapes` |
 | Repository Name | `escapes` |
 
 ### 3.6 Push
 
 ```sh
-git remote add cpanel ssh://USER@yourdomain.com/home/USER/repositories/escapes
+git remote add cpanel ssh://shiinamaru@shiina.sg/home/shiinamaru/repositories/escapes
 git push -u cpanel main
 ```
 
 On a nonstandard SSH port put it in the URL —
-`ssh://USER@yourdomain.com:2222/home/...` — or give the host an entry in
+`ssh://shiinamaru@shiina.sg:2222/home/...` — or give the host an entry in
 `~/.ssh/config`.
 
 That push is all it takes. cPanel adds a post-receive hook to every repository
@@ -403,7 +411,7 @@ Update from Remote**, then **Deploy HEAD Commit** — or on a schedule, with a
 cron job:
 
 ```sh
-/usr/bin/uapi VersionControlDeployment create repository_root=/home/USER/repositories/escapes
+/usr/bin/uapi VersionControlDeployment create repository_root=/home/shiinamaru/repositories/escapes
 ```
 
 On CloudLinux that binary lives at `/usr/local/cpanel/bin/uapi` instead.
@@ -462,7 +470,7 @@ cost of the ~90 Scoot Economy fares.
 
 ## Troubleshooting
 
-Everything lands in `public_html/tools/logs/update.log`.
+Everything lands in `sq.shiina.sg/tools/logs/update.log`.
 
 | Symptom | Cause and fix |
 |---|---|
@@ -471,7 +479,7 @@ Everything lands in `public_html/tools/logs/update.log`.
 | status `0`, connection error | Host blocks outbound HTTPS. Ask support to allow it |
 | `Composer autoloader not found` | 2.2 didn't run, or `vendor/` landed somewhere else. Check the `autoload` path in config |
 | `No API key` | `~/.anthropic-key` missing, or unreadable by the cron user. Check `chmod 600` and that it's in the right home directory |
-| `Could not write .../escapes.js` | The cron user can't write `data/`. `chmod 775 public_html/data` |
+| `Could not write .../escapes.js` | The cron user can't write `data/`. `chmod 775 sq.shiina.sg/data` |
 | `authentication_error` | Key revoked, mistyped, or has a stray newline. Re-paste it |
 | `Call to undefined method ...createStream` | The installed SDK predates the parameters used. `cd tools && composer update` |
 | 400 mentioning `fallbacks` | Your SDK predates server-side fallbacks. Delete the `'fallbacks' => 'default',` line and the `BETAS` constant's contents in `tools/src/Extractor.php` |

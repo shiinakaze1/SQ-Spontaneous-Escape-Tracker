@@ -198,7 +198,7 @@ Verify the first of those after uploading — hidden files don't show in cPanel'
 File Manager until you enable **Settings → Show Hidden Files**:
 
 ```sh
-curl -sI https://yourdomain.com/tools/config.php | head -1   # expect 403
+curl -sI https://sq.shiina.sg/tools/config.php | head -1   # expect 403
 ```
 
 If that returns 200, stop and fix it before scheduling the job.
