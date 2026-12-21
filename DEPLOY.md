@@ -79,36 +79,106 @@ Do this before the updater, so nothing is ever requested over plain HTTP.
 
 A cron job that reads the new round each month and rewrites `data/escapes.js`.
 
-### 2.1 Check your PHP version
+### 2.1 Pick a PHP binary for the cron
 
-cPanel → **Select PHP Version**. You need **8.1 or newer** — 8.2 or 8.3 is a
-good choice. While you're there, confirm the `curl` and `dom` extensions are
-ticked. Both are standard; the updater falls back to a slower method without
-curl but genuinely needs `dom` to read the tables.
+**The version your domain runs on does not matter here.** The site is static
+HTML, CSS and JavaScript — it never executes PHP, so an account sitting on
+7.4 serves it perfectly well. PHP is needed only by the monthly cron, and a
+cron line names the interpreter by absolute path. You are choosing a binary,
+not changing an account setting.
 
-Note the PHP binary path shown on that page. It's usually
-`/usr/local/bin/ea-php83` or similar — you'll need it for the cron line, and
-plain `php` will not do.
+You need **8.2 or newer**: the page-reading code itself only needs 8.0, but
+the Anthropic SDK requires 8.1 and one of its dependencies requires 8.2.
+
+Most cPanel hosts carry several PHP builds side by side. To list them:
+
+```sh
+ls -1 /opt/alt/php*/usr/bin/php /usr/local/bin/ea-php* 2>/dev/null
+```
+
+The `/opt/alt/phpNN/usr/bin/php` family is CloudLinux's alt-php, and it
+usually runs ahead of the EasyApache builds — it is common to find 8.2, 8.3
+and 8.4 there on an account whose domain is still on 7.4.
+
+Then confirm the one you picked has what the updater needs. cPanel → **Cron
+Jobs**, add this a couple of minutes ahead, let it fire once, read the email
+it sends you, then delete it:
+
+```
+/opt/alt/php83/usr/bin/php -v; /opt/alt/php83/usr/bin/php -m | grep -ixE 'curl|json|openssl'
+```
+
+You want the version line to say 8.2 or newer, and all three extensions
+listed back. Drop the `| grep ...` part to see every extension the build has.
+
+**No XML or DOM extension is needed.** The page parser works on the raw
+string, because `ext-dom` is missing from some shared hosts — CloudLinux
+alt-php ships it separately and plenty of accounts do not have it. If you
+find `dom` is absent, nothing is wrong and nothing needs enabling.
+
+> **Never put a `%` in a cron command.** cron reads the first unescaped `%`
+> as "end of command, the rest is standard input", so a command containing
+> one is silently cut in half and usually dies with a quoting error such as
+> ``unexpected EOF while looking for matching `"'``. Write `\%` if you truly
+> need one. Nothing in this guide needs one — the probe above deliberately
+> uses `grep` instead of `printf` for that reason.
+
+If a build is missing something and you are on CloudLinux, cPanel → **Select
+PHP Version** → **Extensions** will let you tick it on.
+
+Keep the path you settled on. You need it in 2.7, and bare `php` will not do:
+cron runs with a minimal `PATH`.
 
 ### 2.2 Install the SDK
 
-Over SSH (cPanel → **Terminal**, or an SSH client):
+**Composer never has to exist on the server.** It is a build-time tool: it
+reads `tools/composer.json`, downloads some PHP files into `vendor/`, and its
+job is finished. Nothing at run time calls it. So you can produce `vendor/`
+anywhere — your Mac — and move the result across.
+
+`vendor/` is also not something git should carry. It is third-party code, it
+is 34 MB, and the repository is public. Treat it the way `tools/config.php`
+is treated: installed once, by hand, owned by the server, invisible to git
+and to `.cpanel.yml`. It only changes when you deliberately update the SDK.
+
+#### If you have SSH and Composer on the server
 
 ```sh
 cd ~/sq.shiina.sg/tools
-composer install
+composer install --no-dev --optimize-autoloader
 ```
 
-That creates `~/sq.shiina.sg/vendor/`.
+#### Otherwise: build it on your Mac and upload one zip
 
-**No Composer or no SSH?** Run it on your Mac instead, in the project folder:
+In the project folder:
 
 ```sh
-cd tools && composer install
+composer install --working-dir=tools --no-dev --optimize-autoloader
+zip -qr vendor-bundle.zip vendor
 ```
 
-Then upload the resulting `vendor/` directory into `sq.shiina.sg/`. It's pure
-PHP with nothing compiled, so it transfers fine.
+That writes `vendor-bundle.zip`, about 7 MB. (`.gitignore` already ignores
+`*.zip`, so it will not be committed.)
+
+Then, in cPanel → **File Manager**:
+
+1. Open `sq.shiina.sg` — the domain folder itself, **not** `tools/`.
+2. **Upload** → `vendor-bundle.zip`.
+3. Back in File Manager, right-click it → **Extract**. Accept
+   `/home/<you>/sq.shiina.sg` as the destination.
+4. Delete `vendor-bundle.zip` once it has extracted.
+
+You should end up with `sq.shiina.sg/vendor/autoload.php`. That exact path is
+what the updater looks for, so if it is one level out, nothing will run.
+
+Uploading one zip rather than the unpacked folder is not just about size:
+`vendor/` is several thousand small files, and File Manager and FTP both
+handle that badly.
+
+`vendor/` sits inside the document root, so it is kept off the web by the
+`RedirectMatch 404 "/vendor/"` rule in `.htaccess`. Worth confirming after
+you extract: `https://sq.shiina.sg/vendor/autoload.php` must return 404, not
+a blank page or a download.
 
 ### 2.3 Get an API key
 
@@ -167,7 +237,7 @@ Each step costs more than the last. Do them in order.
 
 ```sh
 cd ~/sq.shiina.sg
-/usr/local/bin/ea-php83 tools/update-escapes.php --check --verbose
+/opt/alt/php83/usr/bin/php tools/update-escapes.php --check --verbose
 ```
 
 Expect something like:
@@ -184,7 +254,7 @@ blocks outbound HTTPS, which you'd need to raise with support.
 **Free — do the validator and writer work?**
 
 ```sh
-/usr/local/bin/ea-php83 tools/update-escapes.php \
+/opt/alt/php83/usr/bin/php tools/update-escapes.php \
   --fixture=tools/fixtures/jan-2027.json --dry-run --verbose --force
 ```
 
@@ -194,7 +264,7 @@ everything except the API calls, using a known-good round.
 **Costs about $1 — the real thing, without writing.**
 
 ```sh
-/usr/local/bin/ea-php83 tools/update-escapes.php --dry-run --verbose --force
+/opt/alt/php83/usr/bin/php tools/update-escapes.php --dry-run --verbose --force
 ```
 
 `--force` makes it rebuild the round already live, so you can compare the
@@ -221,12 +291,15 @@ hand:
 Command:
 
 ```
-/usr/local/bin/ea-php83 $HOME/sq.shiina.sg/tools/update-escapes.php >/dev/null 2>&1
+/opt/alt/php83/usr/bin/php $HOME/sq.shiina.sg/tools/update-escapes.php >/dev/null 2>&1
 ```
 
-Use the absolute PHP path from 2.1 — cron's `PATH` is minimal and bare `php`
-usually fails. Leave cPanel's own "Cron Email" box empty; the script sends its
-own, and you'd otherwise get a message every single day.
+Substitute the absolute PHP path you settled on in 2.1 — cron's `PATH` is
+minimal and bare `php` usually fails, and the binary the cron uses has
+nothing to do with the version your domain is set to.
+
+Leave cPanel's own "Cron Email" box empty; the script sends its own mail, and
+you'd otherwise get a message every single day.
 
 #### What it does across a month
 
@@ -391,7 +464,7 @@ Watch it under **Git Version Control → Manage → Pull or Deploy**.
 The deployment copies files; it configures nothing. After the first successful
 deploy, do **2.2 – 2.7** once:
 
-- `composer install` for the SDK
+- `vendor/`, built on your Mac and extracted from one zip (2.2)
 - the API key at `~/.anthropic-key`, `chmod 600`
 - `tools/config.php`, copied from `config.example.php` — deliberately not in git
 - the cron job
@@ -591,9 +664,10 @@ you lose by not using Part 3 is deployment happening on push.
 ### 4.7 A note on cPanel's Terminal
 
 cPanel has a browser-based **Terminal** (under Advanced, if your host enables
-it). It is a shell on the server without an SSH client, so it covers the one
-step in Part 2 that genuinely needs a shell — `composer install` — and lets you
-run the updater by hand. Worth checking for even if you deploy by zip.
+it). It is a shell on the server without an SSH client. No step in Part 2
+requires one — `vendor/` is built on your Mac and uploaded as a zip (2.2) —
+but it is the easiest way to run the updater by hand and read a log, so it is
+worth checking for even if you deploy by zip.
 
 ## What a run actually does
 
@@ -636,7 +710,9 @@ Everything lands in `sq.shiina.sg/tools/logs/update.log`.
 | `--check` reports `HTTP 404` | Singapore Airlines rejected the User-Agent, or moved the page. Open `sqUrl` from config in a browser: if it loads, it's the agent — see the note at the top of `tools/src/Fetcher.php`. The updater falls back to web search regardless, so this degrades rather than breaks |
 | `HTTP 403` | Blocked at the edge. No header fixes this; the web-search fallback covers it |
 | status `0`, connection error | Host blocks outbound HTTPS. Ask support to allow it |
-| `Composer autoloader not found` | 2.2 didn't run, or `vendor/` landed somewhere else. Check the `autoload` path in config |
+| `Composer autoloader not found` | 2.2 didn't run, or the zip extracted a level out. You need `sq.shiina.sg/vendor/autoload.php` exactly — a nested `sq.shiina.sg/vendor/vendor/` is the usual mistake |
+| `Parse error: syntax error, unexpected ...` | The cron is on too old a PHP. Check the path in the cron line against 2.1; `/usr/local/bin/php` and bare `php` often point at 7.4 |
+| `Class "Anthropic\Client" not found` | `vendor/` extracted but incompletely. Re-upload the zip rather than patching it |
 | `No API key` | `~/.anthropic-key` missing, or unreadable by the cron user. Check `chmod 600` and that it's in the right home directory |
 | `Could not write .../escapes.js` | The cron user can't write `data/`. `chmod 775 sq.shiina.sg/data` |
 | `authentication_error` | Key revoked, mistyped, or has a stray newline. Re-paste it |
@@ -644,6 +720,7 @@ Everything lands in `sq.shiina.sg/tools/logs/update.log`.
 | 400 mentioning `fallbacks` | Your SDK predates server-side fallbacks. Delete the `'fallbacks' => 'default',` line and the `BETAS` constant's contents in `tools/src/Extractor.php` |
 | Validation rejects many fares at ~29.99% | A source published rounded figures. Read `tools/state/last-research.txt` and correct by hand |
 | Nothing in the log at all | Cron isn't firing. Check the PHP path is absolute and the script path is right |
+| Cron emails ``unexpected EOF while looking for matching `"'`` | The command contains a `%`, which cron treats as end-of-command. Escape it as `\%`, or rewrite without it (see 2.1) |
 | Log only says "Standing down" | Working as intended — it already has this month's round. `--check` shows the full picture, and `--force` overrides |
 | No email, but the log looks fine | `fromEmail` isn't a real mailbox on your domain |
 
@@ -657,7 +734,7 @@ tables are in `tools/state/last-sq-tables.tsv`, the search text in
 Correct the JSON, then feed it straight back:
 
 ```sh
-/usr/local/bin/ea-php83 tools/update-escapes.php \
+/opt/alt/php83/usr/bin/php tools/update-escapes.php \
   --fixture=tools/state/last-payload.json --force
 ```
 

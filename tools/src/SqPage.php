@@ -3,10 +3,6 @@ declare(strict_types=1);
 
 namespace Escapes;
 
-use DOMDocument;
-use DOMElement;
-use DOMXPath;
-
 /**
  * Reads the Singapore Airlines promotion page.
  *
@@ -23,9 +19,30 @@ use DOMXPath;
  *            cabins, and a parser that hard-codes the layout would break the
  *            first time they reshuffle. Reading the columns is left to the
  *            model, which gets clean rows instead of 150 KB of markup.
+ *
+ * Both work on the raw string, with no XML or DOM extension. That is
+ * deliberate: `ext-dom` is absent from some shared hosts (CloudLinux alt-php
+ * ships it as a separate package that the account may not have), and a
+ * monthly cron is a bad place to discover a missing extension. The table
+ * reader was checked against a DOMDocument implementation on the live page
+ * and produces byte-identical output.
+ *
+ * It is stricter than a real HTML parser in one way: cells must have closing
+ * tags. If Singapore Airlines ever serves bare `<td>`s, tables() returns ''
+ * and the caller falls back to web search, which is the same path a fetch
+ * failure takes.
  */
 final class SqPage
 {
+    /**
+     * The attribute part of an opening tag, up to its `>`.
+     *
+     * Written out rather than `[^>]*` because a quoted attribute value may
+     * legally contain `>`: `<td title="a>b">` would otherwise be cut short
+     * and leak `b">` into the cell.
+     */
+    private const ATTRS = '(?:[^>"\']|"[^"]*"|\'[^\']*\')*';
+
     public function __construct(private string $html) {}
 
     /**
@@ -100,27 +117,21 @@ final class SqPage
      */
     public function tables(): string
     {
-        $doc = new DOMDocument();
-        $prev = libxml_use_internal_errors(true);
-        $doc->loadHTML('<?xml encoding="utf-8" ?>' . $this->html);
-        libxml_clear_errors();
-        libxml_use_internal_errors($prev);
-
-        $xpath = new DOMXPath($doc);
         $out = [];
         $n = 0;
 
-        foreach ($xpath->query('//table') as $table) {
-            if (!$table instanceof DOMElement) {
-                continue;
-            }
+        foreach ($this->between('table', $this->html) as $tableHtml) {
             $rows = [];
             $fareCells = 0;
 
-            foreach ($xpath->query('.//tr', $table) as $tr) {
+            foreach ($this->between('tr', $tableHtml) as $rowHtml) {
                 $cells = [];
-                foreach ($xpath->query('./td|./th', $tr) as $cell) {
-                    $t = trim(preg_replace('/\s+/u', ' ', (string) $cell->textContent) ?? '');
+                preg_match_all(
+                    '#<(td|th)\b' . self::ATTRS . '>(.*?)</\1\s*>#is',
+                    $rowHtml, $found, PREG_SET_ORDER
+                );
+                foreach ($found as $cell) {
+                    $t = $this->cellText($cell[2]);
                     if (preg_match('/^\d{1,3},\d{3}$/', $t)) {
                         $fareCells++;
                     }
@@ -139,6 +150,33 @@ final class SqPage
         }
 
         return implode("\n\n", $out);
+    }
+
+    /**
+     * The inner HTML of every `<$tag>...</$tag>` in $html.
+     *
+     * @return list<string>
+     */
+    private function between(string $tag, string $html): array
+    {
+        preg_match_all(
+            '#<' . $tag . '\b' . self::ATTRS . '>(.*?)</' . $tag . '\s*>#is',
+            $html, $m
+        );
+        return $m[1];
+    }
+
+    /** One cell's visible text, matching what a DOM parser's textContent gives. */
+    private function cellText(string $inner): string
+    {
+        // A script or style inside a cell contributes no visible text.
+        $inner = preg_replace('#<(script|style)\b[^>]*>.*?</\1\s*>#is', '', $inner) ?? $inner;
+        $inner = preg_replace('#<' . self::ATTRS . '>#s', '', $inner) ?? $inner;
+        $inner = html_entity_decode($inner, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+
+        // \s without the /u UCP flag leaves U+00A0 alone, which is what a DOM
+        // parser does too: &nbsp; survives into the cell text.
+        return trim(preg_replace('/\s+/u', ' ', $inner) ?? '');
     }
 
     /** How many fare tables and data rows were found, for the log. */

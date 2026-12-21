@@ -169,7 +169,7 @@ Everything lands in `tools/logs/update.log`.
 | --- | --- |
 | `--check` reports `HTTP 404` | Singapore Airlines rejected the User-Agent, or moved the page. Check `sqUrl` in config; the run falls back to web search regardless |
 | `HTTP 403` | Blocked at the edge. No header fixes this; web search covers it |
-| `Composer autoloader not found` | `composer install` hasn't run, or `autoload` in config points elsewhere |
+| `Composer autoloader not found` | `vendor/` is missing. Composer never runs on the server: build `vendor/` elsewhere and upload it — see DEPLOY.md 2.2 |
 | `No API key` | `~/.anthropic-key` is missing or unreadable by the cron user |
 | `Could not write .../escapes.js` | The cron user can't write `data/`; `chmod 775` it |
 | Validation rejects every fare at ~29.99% | The source listed rounded figures. Read `tools/state/last-research.txt` and fix by hand |

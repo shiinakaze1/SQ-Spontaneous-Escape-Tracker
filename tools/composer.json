@@ -3,7 +3,7 @@
   "description": "Monthly refresh of the Spontaneous Escapes fare data",
   "type": "project",
   "require": {
-    "php": ">=8.1",
+    "php": ">=8.2",
     "anthropic-ai/sdk": "^1.22",
     "guzzlehttp/guzzle": "^7.8"
   },
