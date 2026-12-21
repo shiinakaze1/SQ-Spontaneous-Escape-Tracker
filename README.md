@@ -28,9 +28,18 @@ python3 -m http.server 8000
 
 ## Filters
 
+The cabin picker sits directly above the map, outside the filter panel, so
+switching between Economy, Premium and Business never means scrolling away
+from the dots it repaints. On a phone the picker and the whole map fit on one
+screen.
+
+Everything else lives in a panel that **starts collapsed** — a single
+`Filters` button with the fare count beside it. Open it when you want the
+detail, close it to get the map back.
+
 | Filter | What it does |
 | --- | --- |
-| Quick pick | One cabin at a time. Picking one clears the others, so it can never end up combined with another cabin |
+| Quick pick (above the map) | One cabin at a time. Picking one clears the others, so it can never end up combined with another cabin |
 | Cabin | Economy, Premium Economy, Business — multi-select, for the combinations the quick pick cannot express |
 | Operated by | Singapore Airlines or Scoot |
 | Direction of travel | From Singapore, to Singapore, or neither (the LAX–Narita sector) |
@@ -47,6 +56,13 @@ Premium and Business immediately read `0` and are struck through, instead of
 leaving you to discover that Scoot flies no premium cabins by getting an empty
 table. Dead options stay visible and refuse the click, because a chip that
 silently vanished would read as a bug.
+
+**A closed panel never hides a filter silently.** The `Filters` button carries
+a badge counting what is set inside it. Cabin is left out of that count when
+the picker above the map already shows it — "Business" lit up there and a
+`1` on the button would read as two filters where there is one — but a
+combination the picker cannot express, such as Economy plus Premium, does
+count.
 
 Two of them are worth knowing about:
 

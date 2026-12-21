@@ -98,6 +98,27 @@ function activeQuick() {
   return null;          // two of three: no single quick pick says that
 }
 
+/**
+ * How many filters the panel is holding, for the badge on its closed state.
+ *
+ * Cabin counts only when the quick picker above the map cannot express it:
+ * "Business" is already lit up there, so counting it here too would read as
+ * two filters where there is one.
+ */
+function activeFilterCount() {
+  const d = defaults();
+  let set = 0;
+  if (activeQuick() === null) set++;
+  if (!Object.keys(d.airlines).every(k => state.airlines[k])) set++;
+  if (!Object.keys(d.dirs).every(k => state.dirs[k])) set++;
+  if (state.region !== 'all') set++;
+  if (state.maxMiles < MAX_MILES) set++;
+  if (state.balance > 0) set++;
+  if (state.onDate) set++;
+  if (state.q.trim()) set++;
+  return set;
+}
+
 /** Cheapest round trip, when both legs of a destination are discounted. */
 function returnTrip(rows) {
   const out = rows.filter(r => r.dir === 'out');
@@ -387,10 +408,28 @@ function syncControls() {
   // left alone while it has focus and tidied up on the way out.
   const bal = $('#balance');
   if (document.activeElement !== bal) bal.value = state.balance ? n(state.balance) : '';
+
+  const set = activeFilterCount();
+  const badge = $('#filbadge');
+  badge.textContent = String(set);
+  badge.hidden = set === 0;
+  $('#filtoggle').setAttribute('aria-label', set ? `Filters \u2014 ${set} set` : 'Filters');
 }
 
 function wire() {
   const touch = () => { render(); save(); };
+
+  // The panel opens closed, so the map and the picker above it are the first
+  // things on screen rather than nine rows of controls. Deliberately not part
+  // of the saved state: "Reset filters" should not slam the panel shut while
+  // someone is still working inside it.
+  const body = $('#filterbody');
+  const toggle = $('#filtoggle');
+  toggle.addEventListener('click', () => {
+    const open = toggle.getAttribute('aria-expanded') === 'true';
+    toggle.setAttribute('aria-expanded', String(!open));
+    body.hidden = open;
+  });
 
   document.addEventListener('click', e => {
     const b = e.target.closest('.chip, .segbtn');

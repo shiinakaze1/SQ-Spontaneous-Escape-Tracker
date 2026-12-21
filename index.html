@@ -82,84 +82,87 @@
   </section>
 
   <section class="filters" id="filtersec" aria-label="Filters">
-    <div class="fgroup span">
-      <span class="glabel" id="quicklbl">Quick pick
-        <span class="hint">one cabin at a time &mdash; overrides the cabin boxes below</span></span>
-      <div class="seg" role="group" aria-labelledby="quicklbl">
-        <button type="button" class="segbtn" data-quick="all" aria-pressed="true">All cabins<span class="cnt"></span></button>
-        <button type="button" class="segbtn y" data-quick="Y" aria-pressed="false">Economy only<span class="cnt"></span></button>
-        <button type="button" class="segbtn w" data-quick="W" aria-pressed="false">Premium only<span class="cnt"></span></button>
-        <button type="button" class="segbtn j" data-quick="J" aria-pressed="false">Business only<span class="cnt"></span></button>
-      </div>
-    </div>
-    <div class="fgroup">
-      <span class="glabel" id="cablbl">Cabin</span>
-      <div class="chips" role="group" aria-labelledby="cablbl">
-        <button type="button" class="chip y" data-cabin="Y" aria-pressed="true">Economy<span class="cnt"></span></button>
-        <button type="button" class="chip w" data-cabin="W" aria-pressed="true">Premium<span class="cnt"></span></button>
-        <button type="button" class="chip j" data-cabin="J" aria-pressed="true">Business<span class="cnt"></span></button>
-      </div>
-    </div>
-
-    <div class="fgroup">
-      <span class="glabel" id="airlbl">Operated by</span>
-      <div class="chips" role="group" aria-labelledby="airlbl">
-        <button type="button" class="chip" data-airline="SQ" aria-pressed="true">Singapore Airlines<span class="cnt"></span></button>
-        <button type="button" class="chip" data-airline="TR" aria-pressed="true">Scoot<span class="cnt"></span></button>
-      </div>
-    </div>
-
-    <div class="fgroup">
-      <span class="glabel" id="dirlbl">Direction of travel</span>
-      <div class="chips" role="group" aria-labelledby="dirlbl">
-        <button type="button" class="chip" data-dir="out" aria-pressed="true">From Singapore<span class="cnt"></span></button>
-        <button type="button" class="chip" data-dir="in" aria-pressed="true">To Singapore<span class="cnt"></span></button>
-        <button type="button" class="chip" data-dir="5th" aria-pressed="true">Other sectors<span class="cnt"></span></button>
-      </div>
-    </div>
-
-    <div class="fgroup">
-      <label for="region">Region</label>
-      <select id="region"></select>
-    </div>
-
-    <div class="fgroup">
-      <label for="maxmiles">Miles cap</label>
-      <div class="rangerow">
-        <span class="cur" id="maxmilesv">Any</span>
-        <span class="cap">one way</span>
-      </div>
-      <input type="range" id="maxmiles" min="1275" max="59150" step="25" value="59150">
-    </div>
-
-    <div class="fgroup">
-      <label for="balance">Your KrisFlyer balance</label>
-      <div class="milesin">
-        <input type="text" id="balance" inputmode="numeric" autocomplete="off"
-               spellcheck="false" placeholder="e.g. 45,000" aria-describedby="balnote">
-        <span class="unit">miles</span>
-      </div>
-      <span class="fnote" id="balnote">Leave blank to see every fare.</span>
-    </div>
-
-    <div class="fgroup">
-      <label for="ondate">Flying on a particular day</label>
-      <input type="date" id="ondate">
-      <span class="fnote">Hides any fare blacked out on that date.</span>
-    </div>
-
-    <div class="fgroup">
-      <label for="q">Search</label>
-      <input type="search" id="q" placeholder="City, country or flight number" autocomplete="off">
-    </div>
-
-    <div class="fgroup">
-      <span class="glabel">&nbsp;</span>
-      <div class="resetrow">
-        <button type="button" class="btn" id="reset">Reset filters</button>
-      </div>
+    <div class="filterbar">
+      <button type="button" class="fbtn" id="filtoggle" aria-expanded="false" aria-controls="filterbody">
+        <svg class="chev" viewBox="0 0 10 6" aria-hidden="true" focusable="false">
+          <path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6"
+                stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <span>Filters</span>
+        <span class="fbadge" id="filbadge" hidden></span>
+      </button>
       <span class="count" id="count"></span>
     </div>
+
+    <div class="fgrid" id="filterbody" hidden>
+      <div class="fgroup">
+        <span class="glabel" id="cablbl">Cabin</span>
+        <div class="chips" role="group" aria-labelledby="cablbl">
+          <button type="button" class="chip y" data-cabin="Y" aria-pressed="true">Economy<span class="cnt"></span></button>
+          <button type="button" class="chip w" data-cabin="W" aria-pressed="true">Premium<span class="cnt"></span></button>
+          <button type="button" class="chip j" data-cabin="J" aria-pressed="true">Business<span class="cnt"></span></button>
+        </div>
+      </div>
+
+      <div class="fgroup">
+        <span class="glabel" id="airlbl">Operated by</span>
+        <div class="chips" role="group" aria-labelledby="airlbl">
+          <button type="button" class="chip" data-airline="SQ" aria-pressed="true">Singapore Airlines<span class="cnt"></span></button>
+          <button type="button" class="chip" data-airline="TR" aria-pressed="true">Scoot<span class="cnt"></span></button>
+        </div>
+      </div>
+
+      <div class="fgroup">
+        <span class="glabel" id="dirlbl">Direction of travel</span>
+        <div class="chips" role="group" aria-labelledby="dirlbl">
+          <button type="button" class="chip" data-dir="out" aria-pressed="true">From Singapore<span class="cnt"></span></button>
+          <button type="button" class="chip" data-dir="in" aria-pressed="true">To Singapore<span class="cnt"></span></button>
+          <button type="button" class="chip" data-dir="5th" aria-pressed="true">Other sectors<span class="cnt"></span></button>
+        </div>
+      </div>
+
+      <div class="fgroup">
+        <label for="region">Region</label>
+        <select id="region"></select>
+      </div>
+
+      <div class="fgroup">
+        <label for="maxmiles">Miles cap</label>
+        <div class="rangerow">
+          <span class="cur" id="maxmilesv">Any</span>
+          <span class="cap">one way</span>
+        </div>
+        <input type="range" id="maxmiles" min="1275" max="59150" step="25" value="59150">
+      </div>
+
+      <div class="fgroup">
+        <label for="balance">Your KrisFlyer balance</label>
+        <div class="milesin">
+          <input type="text" id="balance" inputmode="numeric" autocomplete="off"
+                 spellcheck="false" placeholder="e.g. 45,000" aria-describedby="balnote">
+          <span class="unit">miles</span>
+        </div>
+        <span class="fnote" id="balnote">Leave blank to see every fare.</span>
+      </div>
+
+      <div class="fgroup">
+        <label for="ondate">Flying on a particular day</label>
+        <input type="date" id="ondate">
+        <span class="fnote">Hides any fare blacked out on that date.</span>
+      </div>
+
+      <div class="fgroup">
+        <label for="q">Search</label>
+        <input type="search" id="q" placeholder="City, country or flight number" autocomplete="off">
+      </div>
+
+      <div class="fgroup">
+        <span class="glabel">&nbsp;</span>
+        <div class="resetrow">
+          <button type="button" class="btn" id="reset">Reset filters</button>
+        </div>
+      </div>
+    </div><!-- /fgrid -->
   </section>
 
   <section class="mapsec" id="mapsec" aria-label="Destination map">
@@ -167,6 +170,19 @@
       <h2>Where you can go</h2>
       <p>Click a dot for its tier, cost and blackout dates. Drag to pan, scroll to zoom.</p>
     </div>
+
+    <!-- Kept out of the filter panel and right above the map, so switching
+         cabin never means scrolling away from the dots it repaints. -->
+    <div class="quickbar">
+      <span class="qlabel" id="quicklbl">Show</span>
+      <div class="seg" role="group" aria-labelledby="quicklbl">
+        <button type="button" class="segbtn" data-quick="all" aria-pressed="true">All cabins<span class="cnt"></span></button>
+        <button type="button" class="segbtn y" data-quick="Y" aria-pressed="false">Economy<span class="cnt"></span></button>
+        <button type="button" class="segbtn w" data-quick="W" aria-pressed="false">Premium<span class="cnt"></span></button>
+        <button type="button" class="segbtn j" data-quick="J" aria-pressed="false">Business<span class="cnt"></span></button>
+      </div>
+    </div>
+
     <div class="mapgrid">
       <div class="mapbox" id="mapbox">
         <div class="maplegend">

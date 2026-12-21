@@ -263,18 +263,78 @@ a { color: var(--brass); text-decoration-thickness: 1px; text-underline-offset: 
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: var(--r);
-  padding: 14px;
+  padding: 12px 14px;
   margin-top: 14px;
+}
+
+/* Always on show: the toggle, how many filters are set, and the fare count.
+   Collapsing the panel must never hide the fact that a filter is narrowing
+   the map, so the badge reports what the closed panel is holding. */
+.filterbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+  flex-wrap: wrap;
+}
+
+.fbtn {
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px 6px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--line-2);
+  background: var(--surface-3);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.fbtn:hover { background: var(--surface-2); border-color: var(--ink-3); }
+
+.fbtn .chev {
+  width: 10px;
+  height: 6px;
+  flex: none;
+  color: var(--ink-3);
+  transition: transform .15s;
+}
+
+.fbtn[aria-expanded="true"] .chev { transform: rotate(180deg); }
+
+.fbadge {
+  font-size: 0.7rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  padding: 3px 7px;
+  border-radius: 99px;
+  background: var(--brass);
+  color: #fff;
+}
+
+/* Brass goes pale in the dark theme, so the badge flips to dark text, the
+   same way the Business chip does. */
+:root[data-theme="dark"] .fbadge { color: #0d1219; }
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .fbadge { color: #0d1219; }
+}
+
+.fgrid {
   display: grid;
   gap: 13px;
   grid-template-columns: repeat(auto-fit, minmax(215px, 1fr));
   align-items: start;
+  margin-top: 13px;
+  padding-top: 13px;
+  border-top: 1px solid var(--line);
 }
 
 .fgroup { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-
-/* The quick picker runs the full width of the panel, above the detail controls. */
-.fgroup.span { grid-column: 1 / -1; }
 
 .fgroup > label,
 .fgroup > .glabel {
@@ -285,21 +345,28 @@ a { color: var(--brass); text-decoration-thickness: 1px; text-underline-offset: 
   font-weight: 500;
 }
 
-.glabel .hint {
-  text-transform: none;
-  letter-spacing: 0;
-  font-weight: 400;
-  color: var(--ink-3);
-  opacity: 0.85;
-}
-
 /* ---------- quick cabin picker ---------- */
 
-/* A connected bar rather than loose pills, so it reads as "choose one of
-   these" against the multi-select chips underneath. */
+/* Sits directly above the map. A connected bar rather than loose pills, so
+   it reads as "choose one of these" and not as another set of checkboxes. */
+.quickbar {
+  display: flex;
+  align-items: center;
+  gap: 8px 12px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+
+.quickbar .qlabel {
+  font-size: 0.7rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+  font-weight: 500;
+}
+
 .seg {
   display: inline-flex;
-  align-self: flex-start;   /* hug the buttons rather than spanning the panel */
   flex-wrap: wrap;
   gap: 4px;
   background: var(--surface-3);
@@ -326,11 +393,13 @@ a { color: var(--brass); text-decoration-thickness: 1px; text-underline-offset: 
 
 .segbtn:hover:not(:disabled) { background: var(--surface-2); color: var(--ink); }
 
+/* Weight deliberately unchanged: bolding the pressed button re-measures it
+   and reshuffles the bar under the thumb on every pick. The fill carries the
+   state on its own. */
 .segbtn[aria-pressed="true"] {
   background: var(--ink);
   border-color: var(--ink);
   color: var(--surface);
-  font-weight: 600;
 }
 
 .segbtn.y[aria-pressed="true"] { background: var(--cabin-y); border-color: var(--cabin-y); color: #fff; }
