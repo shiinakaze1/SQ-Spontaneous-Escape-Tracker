@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spontaneous Escapes radar</title>
+<meta name="claude:search" content="An interactive browser for the current KrisFlyer Spontaneous Escapes promotion from Singapore Airlines and Scoot. A vector world map plots every discounted destination; clicking one shows the cabin tier, the KrisFlyer miles cost, the direction of travel and the blackout dates. Below the map a sortable table lists all priced fares, filterable by cabin, airline, direction, region, miles cap and a specific travel date. Also known as an award-fare tracker, a KrisFlyer miles sale map, or a redemption deal finder.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap top-in">
+    <div class="brand">
+      <span class="cycle" id="cycle">January 2027</span>
+      <h1>Spontaneous Escapes radar</h1>
+      <p class="sub">Every destination in the current KrisFlyer Spontaneous Escapes
+        round, plotted and priced. Saver awards at 30% off on Singapore Airlines
+        and 15% off on Scoot, for <span id="travelwin">travel next month</span>.</p>
+    </div>
+    <div class="deadline" id="deadline">
+      <span class="big" id="dlbig">&mdash;</span>
+      <span class="lbl">Booking window</span>
+      <span class="when" id="dlwhen"></span>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <!-- Shown in place of the map, filters and tables once the booking window has
+       closed and before Singapore Airlines publishes the next round. app.js
+       decides which of the two states the page is in. -->
+  <section class="dormant" id="dormant" aria-live="polite" hidden>
+    <div class="dormcard">
+      <p class="dormtag">Nothing running</p>
+      <h2>There is no Spontaneous Escapes round open right now.</h2>
+      <p class="dormlede" id="dormlede"></p>
+
+      <div class="dormgrid">
+        <div class="dormstat">
+          <span class="k">Last round</span>
+          <span class="v" id="dormlast">&mdash;</span>
+          <span class="n" id="dormlastn"></span>
+        </div>
+        <div class="dormstat">
+          <span class="k">Next round</span>
+          <span class="v" id="dormnext">&mdash;</span>
+          <span class="n" id="dormnextn"></span>
+        </div>
+        <div class="dormstat">
+          <span class="k">This page</span>
+          <span class="v">Checks daily</span>
+          <span class="n" id="dormcheck"></span>
+        </div>
+      </div>
+
+      <div class="dormwhy">
+        <h3>Why the page is empty</h3>
+        <p>Spontaneous Escapes runs in monthly rounds. Each round is published in the
+          second half of a month, covers travel in the month that follows, and
+          <strong>stops accepting bookings on the last day of the month it was published
+          in</strong> &mdash; before its travel month has even started.</p>
+        <p>So for roughly the first fortnight of every month there is genuinely nothing to
+          book: the previous round has closed and the next one is not out. Rather than
+          leave fares here that nobody can buy, they are cleared.</p>
+      </div>
+
+      <p class="dormact">
+        <a class="btn big" id="dormlink" href="https://www.singaporeair.com/en_UK/sg/ppsclub-krisflyer/krisflyer-spontaneous-escapes/">Check the official page</a>
+        <span class="dormnote">This page fills itself back in when the next round appears
+          &mdash; there is no need to come back daily.</span>
+      </p>
+    </div>
+  </section>
+
+  <section id="summarysec" aria-label="Summary">
+    <div class="tiles" id="tiles"></div>
+  </section>
+
+  <section class="filters" id="filtersec" aria-label="Filters">
+    <div class="fgroup span">
+      <span class="glabel" id="quicklbl">Quick pick
+        <span class="hint">one cabin at a time &mdash; overrides the cabin boxes below</span></span>
+      <div class="seg" role="group" aria-labelledby="quicklbl">
+        <button type="button" class="segbtn" data-quick="all" aria-pressed="true">All cabins<span class="cnt"></span></button>
+        <button type="button" class="segbtn y" data-quick="Y" aria-pressed="false">Economy only<span class="cnt"></span></button>
+        <button type="button" class="segbtn w" data-quick="W" aria-pressed="false">Premium only<span class="cnt"></span></button>
+        <button type="button" class="segbtn j" data-quick="J" aria-pressed="false">Business only<span class="cnt"></span></button>
+      </div>
+    </div>
+    <div class="fgroup">
+      <span class="glabel" id="cablbl">Cabin</span>
+      <div class="chips" role="group" aria-labelledby="cablbl">
+        <button type="button" class="chip y" data-cabin="Y" aria-pressed="true">Economy<span class="cnt"></span></button>
+        <button type="button" class="chip w" data-cabin="W" aria-pressed="true">Premium<span class="cnt"></span></button>
+        <button type="button" class="chip j" data-cabin="J" aria-pressed="true">Business<span class="cnt"></span></button>
+      </div>
+    </div>
+
+    <div class="fgroup">
+      <span class="glabel" id="airlbl">Operated by</span>
+      <div class="chips" role="group" aria-labelledby="airlbl">
+        <button type="button" class="chip" data-airline="SQ" aria-pressed="true">Singapore Airlines<span class="cnt"></span></button>
+        <button type="button" class="chip" data-airline="TR" aria-pressed="true">Scoot<span class="cnt"></span></button>
+      </div>
+    </div>
+
+    <div class="fgroup">
+      <span class="glabel" id="dirlbl">Direction of travel</span>
+      <div class="chips" role="group" aria-labelledby="dirlbl">
+        <button type="button" class="chip" data-dir="out" aria-pressed="true">From Singapore<span class="cnt"></span></button>
+        <button type="button" class="chip" data-dir="in" aria-pressed="true">To Singapore<span class="cnt"></span></button>
+        <button type="button" class="chip" data-dir="5th" aria-pressed="true">Other sectors<span class="cnt"></span></button>
+      </div>
+    </div>
+
+    <div class="fgroup">
+      <label for="region">Region</label>
+      <select id="region"></select>
+    </div>
+
+    <div class="fgroup">
+      <label for="maxmiles">Miles cap</label>
+      <div class="rangerow">
+        <span class="cur" id="maxmilesv">Any</span>
+        <span class="cap">one way</span>
+      </div>
+      <input type="range" id="maxmiles" min="1275" max="59150" step="25" value="59150">
+    </div>
+
+    <div class="fgroup">
+      <label for="balance">Your KrisFlyer balance</label>
+      <div class="milesin">
+        <input type="text" id="balance" inputmode="numeric" autocomplete="off"
+               spellcheck="false" placeholder="e.g. 45,000" aria-describedby="balnote">
+        <span class="unit">miles</span>
+      </div>
+      <span class="fnote" id="balnote">Leave blank to see every fare.</span>
+    </div>
+
+    <div class="fgroup">
+      <label for="ondate">Flying on a particular day</label>
+      <input type="date" id="ondate">
+      <span class="fnote">Hides any fare blacked out on that date.</span>
+    </div>
+
+    <div class="fgroup">
+      <label for="q">Search</label>
+      <input type="search" id="q" placeholder="City, country or flight number" autocomplete="off">
+    </div>
+
+    <div class="fgroup">
+      <span class="glabel">&nbsp;</span>
+      <div class="resetrow">
+        <button type="button" class="btn" id="reset">Reset filters</button>
+      </div>
+      <span class="count" id="count"></span>
+    </div>
+  </section>
+
+  <section class="mapsec" id="mapsec" aria-label="Destination map">
+    <div class="sechead">
+      <h2>Where you can go</h2>
+      <p>Click a dot for its tier, cost and blackout dates. Drag to pan, scroll to zoom.</p>
+    </div>
+    <div class="mapgrid">
+      <div class="mapbox" id="mapbox">
+        <div class="maplegend">
+          <span><i class="j"></i> Business offered</span>
+          <span><i class="w"></i> Premium economy</span>
+          <span><i class="y"></i> Economy only</span>
+          <span><i class="line"></i> From Singapore</span>
+          <span><i class="dash"></i> To Singapore</span>
+          <span>Dot size = fares on offer</span>
+        </div>
+      </div>
+      <aside class="panel" id="panel"></aside>
+    </div>
+  </section>
+
+  <section class="tablesec" id="tablesec" aria-label="All fares">
+    <div class="sechead">
+      <h2>Every fare in this round</h2>
+      <p>Click any heading to sort, or any row to find it on the map.</p>
+    </div>
+    <div class="tscroll">
+      <table id="routes">
+        <caption class="nores" id="nores" hidden></caption>
+        <thead id="thead"></thead>
+        <tbody id="tbody"></tbody>
+      </table>
+    </div>
+  </section>
+
+</main>
+
+<footer class="foot">
+  <div class="wrap">
+    <h3 id="termshead">How this round works</h3>
+    <ul id="terms"></ul>
+    <p class="fine">
+      <span id="compiledline">Compiled <span id="compiled"></span> from the published
+      Spontaneous Escapes tables for this cycle. It holds no live award inventory
+      &mdash; a fare listed here can still be sold out. </span>This is a personal
+      reading aid, not a Singapore Airlines or Scoot service.
+      Check and book on the official page:
+      <a id="srclink" href="https://www.singaporeair.com/en_UK/sg/ppsclub-krisflyer/krisflyer-spontaneous-escapes/">singaporeair.com KrisFlyer Spontaneous Escapes</a>.
+      A new round is published mid-month for the month that follows, so these
+      figures are replaced roughly every four weeks.
+    </p>
+  </div>
+</footer>
+
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

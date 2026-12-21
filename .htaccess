@@ -1,0 +1,58 @@
+# Apache config for cPanel / shared hosting.
+# Everything here is optional — the site works without it — but compression
+# takes the page from ~187 KB to ~61 KB on the wire.
+
+# --- MIME types -------------------------------------------------------------
+# The page loads its JavaScript as ES modules, which browsers refuse unless the
+# server sends a JavaScript content type. Most hosts do this already; this makes
+# it certain.
+<IfModule mod_mime.c>
+  AddType text/javascript           .js
+  AddType text/css                  .css
+  AddType image/svg+xml             .svg
+</IfModule>
+
+# --- Compression ------------------------------------------------------------
+<IfModule mod_deflate.c>
+  AddOutputFilterByType DEFLATE text/html text/css text/javascript
+  AddOutputFilterByType DEFLATE application/javascript application/json
+  AddOutputFilterByType DEFLATE image/svg+xml
+</IfModule>
+
+# --- Caching ----------------------------------------------------------------
+# The data changes monthly, so nothing is cached for long. index.html is never
+# cached, so a refreshed data file is picked up on the next visit.
+<IfModule mod_expires.c>
+  ExpiresActive On
+  ExpiresByType text/css            "access plus 7 days"
+  ExpiresByType text/javascript     "access plus 1 day"
+  ExpiresByType application/javascript "access plus 1 day"
+  ExpiresDefault                    "access plus 1 hour"
+  <FilesMatch "\.html$">
+    ExpiresDefault "access plus 0 seconds"
+    Header set Cache-Control "no-cache, must-revalidate"
+  </FilesMatch>
+</IfModule>
+
+# --- Directory listing ------------------------------------------------------
+Options -Indexes
+
+# --- Keep internals off the web ---------------------------------------------
+# With Git deployment the repository itself lives outside the web root, but if
+# a .git directory ever lands in here the whole history becomes downloadable.
+# vendor/ holds the Composer packages the updater uses; nothing in the page
+# loads from either, so both are simply refused.
+<IfModule mod_alias.c>
+  RedirectMatch 404 "/\.git"
+  RedirectMatch 404 "/\.cpanel\.yml$"
+  RedirectMatch 404 "/vendor/"
+</IfModule>
+
+# --- Force HTTPS ------------------------------------------------------------
+# Uncomment once you have an SSL certificate active in cPanel (AutoSSL gives
+# you one free). Leave it off until then or the site becomes unreachable.
+# <IfModule mod_rewrite.c>
+#   RewriteEngine On
+#   RewriteCond %{HTTPS} !=on
+#   RewriteRule ^(.*)$ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+# </IfModule>

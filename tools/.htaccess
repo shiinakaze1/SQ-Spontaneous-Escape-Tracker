@@ -1,0 +1,9 @@
+# Nothing under tools/ should ever be reachable over the web: it holds the
+# API key, the run log and the extraction state.
+<IfModule mod_authz_core.c>
+  Require all denied
+</IfModule>
+<IfModule !mod_authz_core.c>
+  Order allow,deny
+  Deny from all
+</IfModule>

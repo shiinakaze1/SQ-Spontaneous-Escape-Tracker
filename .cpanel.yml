@@ -1,0 +1,49 @@
+---
+# cPanel Git deployment for the Spontaneous Escapes radar.
+#
+# cPanel runs these as bash commands, in order, from the root of the repository,
+# every time a push reaches the server copy (and when you press "Deploy HEAD
+# Commit" by hand). If one fails the deployment is marked failed.
+#
+# Two files are deliberately never overwritten:
+#
+#   data/escapes.js       the monthly fare data
+#   tools/airports.json   the gazetteer, which grows as new airports appear
+#
+# The updater writes both of them on the server, so the live copies are newer
+# than anything in git. They are seeded with "cp -n", which copies only when
+# the file is missing — a fresh account gets them, an established one keeps
+# what the cron has built up. To force the committed version back, delete the
+# server copy and deploy again.
+
+deployment:
+  tasks:
+    # ---- the one line you must edit: your cPanel username ------------------
+    - export DEPLOYPATH=/home/USER/public_html
+
+    - /bin/mkdir -p $DEPLOYPATH/css $DEPLOYPATH/js $DEPLOYPATH/data
+    - /bin/mkdir -p $DEPLOYPATH/tools/src $DEPLOYPATH/tools/fixtures
+
+    # ---- the site ----------------------------------------------------------
+    - /bin/cp -f  index.html       $DEPLOYPATH/index.html
+    - /bin/cp -f  .htaccess        $DEPLOYPATH/.htaccess
+    - /bin/cp -Rf css/.            $DEPLOYPATH/css/
+    - /bin/cp -Rf js/.             $DEPLOYPATH/js/
+    - /bin/cp -f  data/worldmap.js $DEPLOYPATH/data/worldmap.js
+
+    # ---- the updater -------------------------------------------------------
+    # config.php, state/, logs/ and backups/ are not in the repository, so
+    # copying over the top leaves them exactly as they were.
+    - /bin/cp -Rf tools/src/.              $DEPLOYPATH/tools/src/
+    - /bin/cp -Rf tools/fixtures/.         $DEPLOYPATH/tools/fixtures/
+    - /bin/cp -f  tools/update-escapes.php $DEPLOYPATH/tools/update-escapes.php
+    - /bin/cp -f  tools/composer.json      $DEPLOYPATH/tools/composer.json
+    - /bin/cp -f  tools/config.example.php $DEPLOYPATH/tools/config.example.php
+    - /bin/cp -f  tools/.htaccess          $DEPLOYPATH/tools/.htaccess
+
+    # ---- server-owned: seed if absent, otherwise leave well alone ----------
+    - /bin/cp -n data/escapes.js     $DEPLOYPATH/data/escapes.js     || true
+    - /bin/cp -n tools/airports.json $DEPLOYPATH/tools/airports.json || true
+
+    - /bin/chmod 755 $DEPLOYPATH/data $DEPLOYPATH/tools
+    - /bin/chmod 644 $DEPLOYPATH/index.html $DEPLOYPATH/data/escapes.js

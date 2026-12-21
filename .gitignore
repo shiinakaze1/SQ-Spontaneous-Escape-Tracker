@@ -1,0 +1,9 @@
+# Secrets and run state — never commit these
+tools/config.php
+tools/state/
+tools/logs/
+tools/backups/
+vendor/
+composer.lock
+
+.DS_Store
