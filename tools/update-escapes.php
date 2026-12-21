@@ -98,6 +98,13 @@ try {
     $exit = run($config, $opts, $log, $root);
 } catch (\Throwable $e) {
     $log->error(get_class($e) . ': ' . $e->getMessage());
+    $spent = Extractor::usage();
+    if ($spent['in'] > 0) {
+        $log->error(sprintf(
+            'It had already spent about $%.2f (%s in / %s out tokens) before this.',
+            $spent['usd'], number_format($spent['in']), number_format($spent['out'])
+        ));
+    }
     notify($config, $log, 'Spontaneous Escapes update failed', implode("\n\n", [
         'The monthly update did not complete. The site is unchanged.',
         $e->getMessage(),
@@ -329,6 +336,15 @@ function run(array $config, array $opts, Logger $log, string $root): int
 
         $payload = $extractor->structure($sqTables, $sqSearch, $scootText, $gazetteer);
 
+        // Say what the run cost, every time. The first surprise bill here was
+        // a single run, not a runaway loop, and nothing in the log said so.
+        $spent = Extractor::usage();
+        $log->info(sprintf(
+            'This run used %s input and %s output tokens — about $%.2f at list prices. '
+            . 'The console Usage page is the real figure.',
+            number_format($spent['in']), number_format($spent['out']), $spent['usd']
+        ));
+
         // The page states its own dates exactly, so prefer those over anything
         // the model inferred. Deterministic data should not round-trip through
         // a language model when we already have it.
@@ -457,7 +473,7 @@ function run(array $config, array $opts, Logger $log, string $root): int
  */
 function spendGuard(array $config, Logger $log, array $opts): void
 {
-    $limit = (int) ($config['maxApiRunsPerDay'] ?? 3);
+    $limit = (int) ($config['maxApiRunsPerDay'] ?? 2);
     $file  = $config['stateDir'] . '/api-runs.json';
     $cutoff = time() - 86400;
 

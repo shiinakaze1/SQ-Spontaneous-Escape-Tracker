@@ -28,15 +28,62 @@ final class Extractor
 {
     private const MODEL = 'claude-opus-5-5';
 
+    // List prices for MODEL, dollars per million tokens, used only to put a
+    // figure in the log. The Usage page in the console is authoritative.
+    private const USD_PER_M_IN  = 4.00;
+    private const USD_PER_M_OUT = 20.00;
+
+    /**
+     * How many web searches the gathering step may make.
+     *
+     * This is the single biggest cost lever in the whole updater, and it is
+     * not linear: every result stays in the conversation and is re-sent on
+     * each following turn, so the input-token bill grows with roughly the
+     * square of this number. A measured run at 25 spent 964,941 input tokens
+     * on one search call, about $3.86 of a $4.77 run. The Scoot tables are
+     * reproduced on a handful of sites; six attempts find them or they are
+     * not there.
+     */
+    private const SEARCH_MAX_USES = 6;
+
+    // Gathering, not reasoning. Lower effort also means fewer and more
+    // consolidated tool calls, which is the same lever as the one above.
+    private const SEARCH_EFFORT = 'medium';
+
     // Server-side fallback keeps a safety-classifier refusal from killing the
     // monthly run. Remove `fallbacks:` and this beta string together if your
     // installed SDK predates the parameter.
     private const BETAS = ['server-side-fallback-2026-07-01'];
 
+    /**
+     * Tokens billed so far this process.
+     *
+     * Static because the failure path needs them: when a run throws after
+     * paying for a search, the handler is outside this object and still has
+     * to be able to say what the attempt cost.
+     */
+    private static int $inTokens = 0;
+    private static int $outTokens = 0;
+
     public function __construct(
         private Client $client,
         private Logger $log,
     ) {}
+
+    /**
+     * What this run has spent so far.
+     *
+     * @return array{in:int,out:int,usd:float}
+     */
+    public static function usage(): array
+    {
+        return [
+            'in'  => self::$inTokens,
+            'out' => self::$outTokens,
+            'usd' => self::$inTokens  / 1e6 * self::USD_PER_M_IN
+                   + self::$outTokens / 1e6 * self::USD_PER_M_OUT,
+        ];
+    }
 
     /**
      * Web search for one airline's tables. Used for Scoot every month, and for
@@ -102,8 +149,12 @@ final class Extractor
             system: $system,
             prompt: $prompt,
             maxTokens: 64000,
-            effort: 'high',
-            tools: [['type' => 'web_search_20260318', 'name' => 'web_search', 'maxUses' => 25]],
+            effort: self::SEARCH_EFFORT,
+            tools: [[
+                'type'    => 'web_search_20260318',
+                'name'    => 'web_search',
+                'maxUses' => self::SEARCH_MAX_USES,
+            ]],
         );
 
         $text = $this->textOf($message);
@@ -276,6 +327,8 @@ final class Extractor
         }
 
         $message = $accumulator->message();
+        self::$inTokens  += $message->usage->inputTokens;
+        self::$outTokens += $message->usage->outputTokens;
 
         if ($message->stopReason === 'refusal') {
             $category = $message->stopDetails->category ?? 'unknown';

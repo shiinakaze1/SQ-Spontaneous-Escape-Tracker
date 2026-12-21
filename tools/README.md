@@ -124,7 +124,9 @@ php tools/update-escapes.php --check --verbose
 # free — do the validator and writer work? uses a known-good round
 php tools/update-escapes.php --fixture=tools/fixtures/jan-2027.json --dry-run --verbose --force
 
-# ~$1 — the real thing, without writing anything
+# PAID — the real thing, without writing anything. Never put this in a cron
+# job: --force skips the stand-down and --dry-run returns before the state
+# file that would stop a repeat is written, so every fire bills you again.
 php tools/update-escapes.php --dry-run --verbose --force
 ```
 
@@ -134,12 +136,24 @@ php tools/update-escapes.php --dry-run --verbose --force
 |---|---|
 | A day before the round appears | **$0** — one HTTP fetch, no API call |
 | A day after it has been found | **$0** — stands down, no request at all |
-| The run that finds a new round | **~$1** |
-| Per year | **~$12** |
+| `--check`, `--dump`, `--fixture=` | **$0** — they never reach the model |
+| The run that finds a new round | **~$5 measured**, almost all of it the Scoot search |
 
-Reading Singapore Airlines directly removed most of what this used to cost:
-no search charges for that half, and ~10 KB of parsed rows instead of a search
-transcript.
+A real run on 21 December 2026 spent 964,941 input tokens on the Scoot web
+search alone (~$4.27) against $0.49 for the structuring call. Search results
+stay in context and are re-sent each turn, so the bill grows with roughly the
+square of the number of searches — that call was allowed 25, and is now
+allowed 6 at effort `medium` (`SEARCH_MAX_USES` in `src/Extractor.php`).
+
+`'includeScoot' => false` skips that search altogether and takes a run to
+about $0.50, losing the ~90 Scoot Economy fares. The site needs no matching
+change: its airline filter is built from the fares present, so it drops the
+"Operated by" group when a round has only one airline and restores it when
+Scoot comes back. Reading Singapore Airlines
+directly is already free: its fares are parsed off the page, not searched for.
+
+Every paid run logs its own token count and an estimated cost, and the
+updater refuses more than two paid runs in 24 hours.
 
 Setting `'includeScoot' => false` in config drops a published round to about
 $0.30 and makes every fare come from Singapore Airlines directly, at the cost

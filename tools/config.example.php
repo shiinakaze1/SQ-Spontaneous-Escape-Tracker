@@ -39,16 +39,23 @@ return [
     'userAgent' => \Escapes\Fetcher::BROWSER_UA,
 
     // Scoot's own site returns 403 at the edge, so its ~90 Economy fares can
-    // only come from web search. Set false to publish Singapore Airlines only,
-    // which makes each run cheaper and fully authoritative.
-    'includeScoot' => true,
+    // only come from web search — and that search is almost the entire cost
+    // of a run: 964,941 input tokens and about $4.27 of a measured $4.77,
+    // against $0.49 for everything else. Singapore Airlines' own fares are
+    // parsed straight off their page for free.
+    //
+    // false publishes Singapore Airlines only: roughly $0.50 a run, fully
+    // authoritative, and ~90 Economy fares lighter. The site follows suit on
+    // its own — with no Scoot fares in the data it drops the "Operated by"
+    // filter, and brings it back by itself if you set this to true again.
+    'includeScoot' => false,
 
     // Hard cap on paid runs in any rolling 24 hours. Publishing a round needs
     // exactly one; the daily hunt is free until the day it finds something.
-    // Anything past a couple in a day is a misconfigured or failing cron, so
-    // this stops it rather than letting it bill the account all night. A
-    // deliberate extra run: pass --allow-spend. 0 disables the cap.
-    'maxApiRunsPerDay' => 3,
+    // A measured run cost about $5, so this is deliberately tight: anything
+    // past two in a day is a misconfigured or failing cron, not a workload.
+    // A deliberate extra run: pass --allow-spend. 0 disables the cap.
+    'maxApiRunsPerDay' => 2,
 
     // ---- paths -------------------------------------------------------------
 

@@ -404,7 +404,7 @@ January publishes. So:
 |---|---|---|---|
 | 1st | January's booking window has closed | **Clears the expired fares**, backs them up, emails you, then keeps hunting | $0 |
 | 1st onward | Site says no round is open | Fetch the page, see nothing new, exit | $0 |
-| The day February appears | Found it | Parse, search Scoot, structure, validate, publish, email | ~$1 |
+| The day February appears | Found it | Parse, search Scoot, structure, validate, publish, email | **the one paid run** — see *Cost* |
 | Rest of the month | Holding February | **Stands down before the fetch** — no request at all | $0 |
 | 1st of February | Target rolls to March | The cycle repeats | $0 |
 
@@ -796,28 +796,77 @@ a web search for Scoot, sometimes a second for Singapore Airlines, and the
 structuring call that transcribes every fare at effort `high` with up to
 128,000 output tokens.
 
-**I am not going to put a number on that here.** An earlier version of this
-guide said "about $1 per round" and "$5 covers well over a year"; that was a
-guess and it was wrong by a lot. The authoritative figure is your own, at
-[platform.claude.com](https://platform.claude.com) → **Usage**, which bills
-each request. Look there after your first paid run and you will know your
-real per-round cost rather than mine.
+### What a run actually measured
 
-Setting `'includeScoot' => false` in config removes one of the web searches
-and makes every published fare come from Singapore Airlines directly, at the
-cost of the ~90 Scoot Economy fares.
+One real run, logged on 21 December 2026, published 214 fares and cost about
+**$5**. Where it went:
+
+| Call | Input tokens | Output tokens | Cost |
+|---|---|---|---|
+| Scoot web search | 964,941 | 20,657 | **$4.27** |
+| Structuring | 14,218 | 21,809 | $0.49 |
+
+An earlier version of this guide said "about $1 per round" and "$5 covers
+well over a year". That was a guess, and it was wrong by a factor of five.
+
+Nearly all of it was one number: **964,941 input tokens on a single search
+call.** Web search results stay in the conversation and are re-sent on every
+following turn, so the input bill grows with roughly the *square* of the
+number of searches. That call was allowed 25. It is now allowed 6, at effort
+`medium` rather than `high` — see `SEARCH_MAX_USES` in
+`tools/src/Extractor.php`, which is the one number to change if runs still
+cost more than you want.
+
+Every paid run now logs what it spent, so this can never be invisible again:
+
+```
+This run used 979,159 input and 42,466 output tokens — about $4.77 at list
+prices. The console Usage page is the real figure.
+```
+
+Those are list prices for `claude-opus-5-5`. The authoritative figure is
+yours, at [platform.claude.com](https://platform.claude.com) → **Usage**.
+
+### The cheapest useful configuration
+
+The Scoot search *is* the cost. Singapore Airlines' own fares are read
+straight off their page for free, and only the structuring call is needed to
+turn them into the site's data. Setting:
+
+```php
+'includeScoot' => false,
+```
+
+in `tools/config.php` skips the search entirely and takes a run from roughly
+$5 to roughly **$0.50**, at the cost of the ~90 Scoot Economy fares. If you
+mostly care about Singapore Airlines Business and Premium redemptions, this
+is the setting to use. `config.example.php` now ships with it off.
+
+**The page keeps up by itself.** The airline filter is built from the fares
+actually in `data/escapes.js`, not from a setting: with no Scoot fares the
+"Operated by" group disappears entirely — a one-airline filter can only ever
+mean "all of them" — and the headline drops to "Saver awards at 30% off on
+Singapore Airlines". Set `includeScoot` back to `true` and the next published
+round brings the filter back on its own. Nothing to edit in the site.
+
+> `tools/config.php` lives on the server and is deliberately not in git, so
+> deploying does **not** change it. Edit it in File Manager at
+> `sq.shiina.sg/tools/config.php`. And the change only takes effect when a
+> round is next published — until then the live data still holds its Scoot
+> fares, and the filter stays, correctly, on show.
 
 ### The daily cap
 
 Because a paid run is easy to trigger by accident, the updater refuses more
-than **three paid runs in any rolling 24 hours** and stops before spending:
+than **two paid runs in any rolling 24 hours** and stops before spending:
 
 ```
-Stopping before the paid step: 3 paid runs already in the last 24 hours...
+Stopping before the paid step: 2 paid runs already in the last 24 hours...
 ```
 
 Change it with `'maxApiRunsPerDay'` in `tools/config.php` (`0` disables it),
-or pass `--allow-spend` for a single deliberate extra run. The count lives in
+or pass `--allow-spend` for a single deliberate extra run. The default is
+**two**, chosen against a measured $5 run rather than the $1 I had guessed. The count lives in
 `tools/state/api-runs.json` and is written *before* the calls are made, so a
 run that fails halfway still counts — a failing run is exactly the kind that
 repeats. `--check`, `--dump` and `--fixture=` are never counted, because they
@@ -845,7 +894,7 @@ Everything lands in `sq.shiina.sg/tools/logs/update.log`.
 | Validation rejects many fares at ~29.99% | A source published rounded figures. Read `tools/state/last-research.txt` and correct by hand |
 | Nothing in the log at all | Cron isn't firing. Check the PHP path is absolute and the script path is right |
 | Cron emails ``unexpected EOF while looking for matching `"'`` | The command contains a `%`, which cron treats as end-of-command. Escape it as `\%`, or rewrite without it (see 2.1) |
-| `Stopping before the paid step` | The daily cap tripped: three paid runs in 24 hours. Almost always a cron job still scheduled, or one failing and retrying. Find it in cPanel → Cron Jobs and delete it. `--allow-spend` overrides for one deliberate run |
+| `Stopping before the paid step` | The daily cap tripped: two paid runs in 24 hours. Almost always a cron job still scheduled, or one failing and retrying. Find it in cPanel → Cron Jobs and delete it. `--allow-spend` overrides for one deliberate run |
 | Log only says "Standing down" | Working as intended — it already has this month's round. `--check` shows the full picture, and `--force` overrides |
 | No email, but the log looks fine | `fromEmail` isn't a real mailbox on your domain |
 

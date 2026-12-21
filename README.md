@@ -41,7 +41,7 @@ detail, close it to get the map back.
 | --- | --- |
 | Quick pick (above the map) | One cabin at a time. Picking one clears the others, so it can never end up combined with another cabin |
 | Cabin | Economy, Premium Economy, Business — multi-select, for the combinations the quick pick cannot express |
-| Operated by | Singapore Airlines or Scoot |
+| Operated by | Singapore Airlines or Scoot. Hidden when the round has fares from only one of them — the chips are built from the data, so this follows the updater's `includeScoot` setting by itself |
 | Direction of travel | From Singapore, to Singapore, or neither (the LAX–Narita sector) |
 | Region | SIA's own award regions |
 | Miles cap | Hides anything above a one-way price |

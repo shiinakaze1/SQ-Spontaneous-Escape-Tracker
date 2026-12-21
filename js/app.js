@@ -33,6 +33,18 @@ const DORMANT = PROMO.status === 'ended'
 
 const DIR_LABEL = { out: 'From Singapore', in: 'To Singapore', '5th': 'Other sectors' };
 
+/**
+ * The airlines this round actually prices, in the order the chips appear.
+ *
+ * Read from the fares rather than from AIRLINES, which always lists both.
+ * The updater can be told to skip Scoot (`includeScoot` in its config,
+ * which is what the Scoot web search costs most of a run), and when it is,
+ * a Scoot filter is an option that returns nothing. Driving the chips off
+ * the data means turning Scoot back on brings its filter back by itself,
+ * with no change here.
+ */
+const AIRLINES_PRESENT = Object.keys(AIRLINES).filter(code => ROUTES.some(r => r.airline === code));
+
 const defaults = () => ({
   cabins:   { Y: true, W: true, J: true },
   airlines: { SQ: true, TR: true },
@@ -159,6 +171,40 @@ function render() {
  * should be able to see that Scoot has no Business fares; a chip that silently
  * disappeared would read as a bug.
  */
+/**
+ * Hide the filters this round has no use for. Runs once: the dataset does
+ * not change while the page is open.
+ */
+function setupFacets() {
+  for (const b of document.querySelectorAll('[data-airline]')) {
+    const present = AIRLINES_PRESENT.includes(b.dataset.airline);
+    b.hidden = !present;
+    // A restored session from a round that had Scoot could carry TR switched
+    // off. With no Scoot fares that filters nothing, but it would still show
+    // on the Filters badge as a filter the viewer cannot see or clear.
+    if (!present) state.airlines[b.dataset.airline] = true;
+  }
+  // One airline left means the filter can only ever be "all of them".
+  $('#airgroup').hidden = AIRLINES_PRESENT.length < 2;
+
+  $('#discounts').textContent = discountLine();
+}
+
+/** "Saver awards at 30% off on Singapore Airlines and 15% off on Scoot". */
+function discountLine() {
+  const parts = AIRLINES_PRESENT
+    .map(code => ({ pct: PROMO.discount?.[code] ?? 0, name: AIRLINES[code]?.name ?? code }))
+    .filter(a => a.pct > 0)
+    .sort((a, b) => b.pct - a.pct)
+    .map(a => `${a.pct}% off on ${a.name}`);
+
+  if (!parts.length) return 'Saver awards at a discount';
+  const joined = parts.length === 1
+    ? parts[0]
+    : parts.slice(0, -1).join(', ') + ' and ' + parts[parts.length - 1];
+  return `Saver awards at ${joined}`;
+}
+
 function renderCascade() {
   const tally = (rows, key) => {
     const m = new Map();
@@ -624,6 +670,7 @@ function start(restored) {
   map.setDestinations(DESTINATIONS);
   map.reset();
 
+  setupFacets();
   wire();
   render();
 
